@@ -1,0 +1,28 @@
+.jf-canvas { touch-action: none; }
+.jf-mobile { display: flex; flex-direction: column; height: 100%; }
+.jf-mobile__stack { flex: 1; min-height: 0; position: relative; }
+.jf-mobile__page { position: absolute; inset: 0; overflow: auto; visibility: hidden; }
+.jf-mobile__page > * { height: 100%; }
+.jf-mobile__page--active { visibility: visible; }
+.jf-mobile__tabs { display: flex; overflow-x: auto; background: var(--jf-bg-1); border-top: 1px solid var(--jf-border); }
+.jf-mobile__tab { flex: 1 0 auto; min-height: 48px; padding: 0 12px; background: none; border: 0; color: var(--jf-text-dim); }
+.jf-mobile__tab--active { color: var(--jf-accent); box-shadow: inset 0 2px var(--jf-accent); }
+
+@media (max-width: 900px), (pointer: coarse) and (max-height: 500px) {
+  .jf-app { height: 100dvh; width: 100%; }
+  .jf-statusbar, .jf-canvas__hint, .jf-menubar__title, .jf-welcome__nav kbd { display: none; }
+  .jf-menubar { height: auto; min-height: 44px; flex-wrap: wrap; gap: 6px; padding: 4px 8px; }
+  .jf-menubar__item { min-height: 40px; }
+  .jf-canvas__toolbar { max-width: calc(100% - 16px); overflow-x: auto; white-space: nowrap; }
+  .jf-canvas__toolbar > * { flex: 0 0 auto; }
+  .jf-welcome { display: block; height: 100%; overflow: auto; }
+  .jf-welcome__sidebar, .jf-welcome__main { width: 100%; height: auto; overflow: visible; }
+  .jf-welcome__template-grid, .jf-welcome__quick { grid-template-columns: 1fr; }
+  .jf-modal__shell, .jf-picker { max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; }
+  input, select, textarea { font-size: 16px; } /* stops iOS zooming on focus */
+}
+
+@media (pointer: coarse) {
+  .jf-canvas__toolbar .jf-icon-btn { min-width: 36px; min-height: 36px; }
+  .jf-selection__handle::after { content: ""; position: absolute; inset: -60%; }
+}

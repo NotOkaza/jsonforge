@@ -1,5 +1,7 @@
 import { PointerEvent as ReactPointerEvent } from "react";
 
+export const CANCEL_DRAG = "jf:cancel-drag";
+
 export interface DragHandlers {
   move(event: PointerEvent): void;
   end?(event: PointerEvent | null): void;
@@ -40,7 +42,7 @@ export function dragPointer(event: ReactPointerEvent, handlers: DragHandlers): v
       frame = 0;
     }
     // Apply whatever the last frame did not get to draw.
-    if (pending) {
+    if (pending && last) {
       const ev = pending;
       pending = null;
       handlers.move(ev);
@@ -49,6 +51,7 @@ export function dragPointer(event: ReactPointerEvent, handlers: DragHandlers): v
     target.removeEventListener("pointerup", onUp);
     target.removeEventListener("pointercancel", onCancel);
     window.removeEventListener("blur", onBlur);
+    window.removeEventListener(CANCEL_DRAG, onBlur);
     if (target.hasPointerCapture?.(pointerId)) target.releasePointerCapture(pointerId);
     handlers.end?.(last);
   };
@@ -79,4 +82,5 @@ export function dragPointer(event: ReactPointerEvent, handlers: DragHandlers): v
   target.addEventListener("pointerup", onUp);
   target.addEventListener("pointercancel", onCancel);
   window.addEventListener("blur", onBlur);
+  window.addEventListener(CANCEL_DRAG, onBlur);
 }

@@ -150,7 +150,9 @@ export function SelectionOverlay({ rootBox }: Props) {
         ];
         previewBox([last[0] - origOffset[0], last[1] - origOffset[1]], null);
       },
-      end: () => {
+      end: released => {
+        // Cancelled (second finger, lost pointer): put the preview back.
+        if (!released) return previewBox([0, 0], null);
         if (last[0] === origOffset[0] && last[1] === origOffset[1]) return;
         // The gesture only painted the DOM; the value still has to reach the
         // tree, otherwise the next render throws the move away.
@@ -178,7 +180,8 @@ export function SelectionOverlay({ rootBox }: Props) {
         last = [Math.max(1, snap(origSize[0] + dx)), Math.max(1, snap(origSize[1] + dy))];
         previewBox([0, 0], last);
       },
-      end: () => {
+      end: released => {
+        if (!released) return previewBox([0, 0], origSize);
         if (last[0] === origSize[0] && last[1] === origSize[1]) return;
         setPropertyLive(id, "size", last);
         commitPropertyBatch([{ elementId: id, key: "size", prev: origSize, next: last }], "Resize");

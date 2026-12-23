@@ -16,6 +16,8 @@ import { AboutModal } from "./ui/modals/AboutModal";
 import { ExportAddonModal } from "./ui/modals/ExportAddonModal";
 import { WelcomeScreen } from "./ui/welcome/WelcomeScreen";
 import { useServiceSync } from "./hooks/useServices";
+import { useIsMobile } from "./hooks/useIsMobile";
+import { MobileLayout } from "./ui/layout/MobileLayout";
 import { Container } from "./core/di/Container";
 import { ProjectService } from "./core/services/ProjectService";
 import { HistoryService } from "./core/services/HistoryService";
@@ -66,6 +68,7 @@ const DEFAULT_LAYOUT: DockNode = {
 
 export function App() {
   useServiceSync();
+  const isMobile = useIsMobile();
 
   const refresh = useProjectStore(s => s.refreshFromServices);
   const deleteSelected = useProjectStore(s => s.deleteSelected);
@@ -285,7 +288,11 @@ export function App() {
         onCloseProject={() => Container.resolve<ProjectService>(ProjectService.NAME).close()}
       />
       <div className="jf-app__body">
-        <DockLayout panels={panels} initial={layout ?? DEFAULT_LAYOUT} onChange={setLayout} />
+        {isMobile ? (
+          <MobileLayout panels={panels} />
+        ) : (
+          <DockLayout panels={panels} initial={layout ?? DEFAULT_LAYOUT} onChange={setLayout} />
+        )}
       </div>
       <StatusBar />
       <NewProjectModal open={showNewProject} onClose={() => setShowNewProject(false)} />

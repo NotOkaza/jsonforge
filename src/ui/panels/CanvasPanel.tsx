@@ -23,6 +23,7 @@ import { ElementRenderer } from "../canvas/ElementRenderer";
 import { SelectionOverlay } from "../canvas/SelectionOverlay";
 import { ResolvedBox } from "../canvas/anchorMath";
 import { dragPointer } from "../canvas/dragPointer";
+import { usePinchZoom } from "../canvas/usePinchZoom";
 import { AlignMode, alignEntries } from "../canvas/alignment";
 import { HistoryService } from "../../core/services/HistoryService";
 
@@ -96,6 +97,8 @@ export function CanvasPanel() {
     // so the listener has to be attached when it appears.
   }, [zoomAt, root]);
 
+  usePinchZoom(containerRef, root);
+
   /** Zoom so the whole screen fits the panel, with a little margin. */
   const fitToView = useCallback(() => {
     const node = containerRef.current;
@@ -120,7 +123,10 @@ export function CanvasPanel() {
       const isMiddle = e.button === 1;
       const isRight = e.button === 2;
       const isPanModifier = e.altKey || spaceDown || isMiddle || isRight;
-      const isLeftEmpty = e.button === 0 && (e.target as HTMLElement).classList.contains("jf-canvas");
+      const classes = (e.target as HTMLElement).classList;
+      // On touch the board fills most of the screen, so it pans too.
+      const isEmpty = classes.contains("jf-canvas") || (e.pointerType === "touch" && classes.contains("jf-canvas__board"));
+      const isLeftEmpty = e.button === 0 && isEmpty;
       if (!isPanModifier && !isLeftEmpty) return;
       e.preventDefault();
       const startX = e.clientX;
