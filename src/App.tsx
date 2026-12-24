@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 
 import { MenuBar } from "./ui/layout/MenuBar";
 import { StatusBar } from "./ui/layout/StatusBar";
@@ -10,7 +10,6 @@ import { PropertiesPanel } from "./ui/panels/PropertiesPanel";
 import { TexturesPanel } from "./ui/panels/TexturesPanel";
 import { BindingsPanel } from "./ui/panels/BindingsPanel";
 import { PreviewPanel } from "./ui/panels/PreviewPanel";
-import { JsonPreviewPanel } from "./ui/panels/JsonPreviewPanel";
 import { NewProjectModal } from "./ui/modals/NewProjectModal";
 import { SettingsModal } from "./ui/modals/SettingsModal";
 import { AboutModal } from "./ui/modals/AboutModal";
@@ -28,6 +27,10 @@ import { JfProjectFormat } from "./core/io/JfProjectFormat";
 import { ElementNode } from "./core/element/ElementNode";
 import { useProjectStore } from "./state/projectStore";
 import { useEditorStore } from "./state/editorStore";
+
+const JsonPreviewPanel = lazy(() =>
+  import("./ui/panels/JsonPreviewPanel").then(m => ({ default: m.JsonPreviewPanel }))
+);
 
 function countElements(node: ElementNode): number {
   let n = 1;
@@ -252,7 +255,11 @@ export function App() {
       properties: { title: "Properties", content: <PropertiesPanel /> },
       textures: { title: "Textures", content: <TexturesPanel /> },
       bindings: { title: "Bindings", content: <BindingsPanel /> },
-      json: { title: "JSON UI", content: <JsonPreviewPanel /> },
+      json: { title: "JSON UI", content: (
+        <Suspense fallback={<div className="jf-panel__hint">Memuat editor...</div>}>
+          <JsonPreviewPanel />
+        </Suspense>
+      ) },
       preview: { title: "Preview", content: <PreviewPanel /> }
     }),
     []

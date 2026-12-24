@@ -9,6 +9,7 @@ import { VANILLA, loadVanilla, vanillaSlice } from "../../core/preview/vanilla";
 import { useProjectStore } from "../../state/projectStore";
 import { useJsonDraft } from "../../state/jsonDraft";
 import { findTexture } from "../canvas/textureDrop";
+import { useRepaint } from "../../hooks/useRepaint";
 import { ninesliceResize } from "../canvas/nineslice";
 
 interface Box { w: number; h: number }
@@ -51,6 +52,7 @@ const ANCHOR = (a: string): [number, number] => [
 
 function Texture({ path, box, slice }: { path: string; box: Box; slice: any }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const repaint = useRepaint();
   useEffect(() => {
     let dead = false;
     const own = findTexture(Container.resolve<TextureService>(TextureService.NAME).list(), path);
@@ -86,7 +88,7 @@ function Texture({ path, box, slice }: { path: string; box: Box; slice: any }) {
     return () => {
       dead = true;
     };
-  }, [path, box.w, box.h, String(slice)]);
+  }, [path, box.w, box.h, String(slice), repaint]);
   return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated" }} />;
 }
 

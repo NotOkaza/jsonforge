@@ -1,3 +1,4 @@
+import "../../monacoSetup";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Editor, { OnMount } from "@monaco-editor/react";
 import { Container } from "../../core/di/Container";

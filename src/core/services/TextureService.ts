@@ -65,9 +65,10 @@ export class TextureService extends Service {
       const meta = await this.buildMeta(row.id, row.name, row.mime, row.blob);
       this.cache.set(meta.id, meta);
     }
-    await this.loadVanillaManifest();
-    await this.loadPresets();
-    this.bus.emit("texture:list", this.list());
+    // Bundled textures arrive later; listeners pick them up from "texture:list".
+    void Promise.all([this.loadVanillaManifest(), this.loadPresets()]).then(() =>
+      this.bus.emit("texture:list", this.list())
+    );
   }
 
   /**
@@ -86,13 +87,13 @@ export class TextureService extends Service {
       } catch {
         continue;
       }
-      for (const entry of mapping.data ?? []) {
+      await Promise.all((mapping.data ?? []).map(async entry => {
         const name = "textures/ui/" + style + "/" + entry.image;
         const id = "preset:" + style + "/" + entry.image;
-        if (this.cache.has(id)) continue;
+        if (this.cache.has(id)) return;
         const url = base + "/" + entry.image + ".png";
         const dims = await this.measure(url);
-        if (dims.width === 0) continue;
+        if (dims.width === 0) return;
         const sidecar = await this.loadPresetNineslice(url, entry.nineslice === true);
         this.cache.set(id, {
           id,
@@ -106,7 +107,8 @@ export class TextureService extends Service {
           source: "preset",
           style
         });
-      }
+      }));
+      this.bus.emit("texture:list", this.list());
     }
   }
 

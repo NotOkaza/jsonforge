@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { TextureMeta } from "../../core/services/TextureService";
 import { ninesliceResize } from "./nineslice";
+import { useRepaint } from "../../hooks/useRepaint";
 
 interface Props {
   texture: TextureMeta;
@@ -12,20 +13,24 @@ interface Props {
   tiled?: boolean;
 }
 
-const imageCache = new Map<string, HTMLImageElement>();
+// One promise per source: every canvas waiting for the same image gets it.
+const imageCache = new Map<string, Promise<HTMLImageElement>>();
 
 function loadImage(src: string): Promise<HTMLImageElement> {
-  const cached = imageCache.get(src);
-  if (cached?.complete) return Promise.resolve(cached);
-  return new Promise(resolve => {
-    const img = cached ?? new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(img);
-    if (!cached) {
+  let pending = imageCache.get(src);
+  if (!pending) {
+    pending = new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => {
+        imageCache.delete(src); // try again next time
+        resolve(img);
+      };
       img.src = src;
-      imageCache.set(src, img);
-    }
-  });
+    });
+    imageCache.set(src, pending);
+  }
+  return pending;
 }
 
 /**
@@ -36,6 +41,7 @@ export function TextureCanvas({ texture, width, height, nineSlice, grayscale, ti
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const slice = nineSlice && nineSlice.some(v => v !== 0) ? nineSlice : texture.nineSlice;
   const sliceKey = slice.join(",");
+  const repaint = useRepaint();
 
   useEffect(() => {
     let cancelled = false;
@@ -90,7 +96,7 @@ export function TextureCanvas({ texture, width, height, nineSlice, grayscale, ti
     return () => {
       cancelled = true;
     };
-  }, [texture.url, texture.baseSize, width, height, sliceKey, tiled]);
+  }, [texture.url, texture.baseSize, width, height, sliceKey, tiled, repaint]);
 
   return (
     <canvas

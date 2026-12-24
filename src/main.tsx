@@ -3,7 +3,6 @@ import "./styles/global.css";
 import "./styles/mobile.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "./monacoSetup";
 import { App } from "./App";
 import { Container } from "./core/di/Container";
 import { ElementBootstrap } from "./core/element/ElementBootstrap";
@@ -52,4 +51,6 @@ bootstrap().catch(err => {
 
 if ("serviceWorker" in navigator && import.meta.env.PROD && location.protocol.startsWith("http")) {
   void navigator.serviceWorker.register("./sw.js");
+  // Ask the browser not to evict the cache and saved projects.
+  void navigator.storage?.persist?.();
 }
