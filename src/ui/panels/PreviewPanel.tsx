@@ -47,10 +47,12 @@ function measure(c: Control, parent: Box): Box {
   };
 }
 
-const Clock = createContext(0);
+/** null = never played: draw the static values. */
+const Clock = createContext<number | null>(null);
 
 /** Properties with the running animations applied. */
-function live(control: Control, time: number): Json {
+function live(control: Control, time: number | null): Json {
+  if (time === null) return control.props;
   return control.anims.reduce((props, chain) => ({ ...props, ...sample(chain, time) }), control.props);
 }
 
@@ -175,7 +177,9 @@ export function PreviewPanel() {
   const [error, setError] = useState("");
   const [picked, setPicked] = useState("");
   const [scale, setScale] = useState(1);
-  const [time, setTime] = useState(0);
+  const [time, setTime] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const elapsed = useRef(0);
   const [run, setRun] = useState(0);
 
   useEffect(() => {
@@ -208,23 +212,29 @@ export function PreviewPanel() {
   }, [version, draft, vanilla, picked]);
 
   const moving = Boolean(result?.tree && animated(result.tree));
+  // A different control or a restart begins from zero again.
   useEffect(() => {
-    setTime(0);
-    if (!moving) return;
+    elapsed.current = 0;
+    setTime(playing ? 0 : null);
+  }, [run, result?.id, draft, version]);
+
+  useEffect(() => {
+    if (!playing || !moving) return;
     let frame = 0;
-    const start = performance.now();
+    const start = performance.now() - elapsed.current * 1000;
     let last = 0;
     const tick = (now: number) => {
       // 30 fps is enough for a preview and easier on a phone.
       if (now - last > 32) {
         last = now;
-        setTime(Math.max(0, (now - start) / 1000));
+        elapsed.current = Math.max(0, (now - start) / 1000);
+        setTime(elapsed.current);
       }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [moving, run, result?.id, draft, version]);
+  }, [playing, moving, run, result?.id, draft, version]);
 
   // Same screen as the canvas, so the ratio picker applies here too.
   const project = Container.resolve<ProjectService>(ProjectService.NAME);
@@ -236,6 +246,12 @@ export function PreviewPanel() {
         <select className="jf-input" value={result?.id ?? ""} onChange={e => setPicked(e.target.value)}>
           {result?.ids.map(id => <option key={id}>{id}</option>)}
         </select>
+        <button type="button" className="jf-btn jf-btn--ghost" disabled={!moving} onClick={() => setPlaying(v => !v)}
+          aria-label={playing ? "Jeda animasi" : "Putar animasi"} title={playing ? "Jeda animasi" : "Putar animasi"}>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+            {playing ? <path d="M3 2h3v10H3zM8 2h3v10H8z" /> : <path d="M3 1.5v11L12 7z" />}
+          </svg>
+        </button>
         <button type="button" className="jf-btn jf-btn--ghost" disabled={wanted} onClick={() => { setError(""); setWanted(true); }}>
           {vanilla ? "Vanilla aktif" : wanted ? "Memuat..." : "Muat vanilla"}
         </button>
