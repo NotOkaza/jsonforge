@@ -8,7 +8,8 @@ const TABS: Array<{ id: DockId; label: string }> = [
   { id: "properties", label: "Properti" },
   { id: "textures", label: "Tekstur" },
   { id: "bindings", label: "Binding" },
-  { id: "json", label: "JSON" }
+  { id: "json", label: "JSON" },
+  { id: "preview", label: "Preview" }
 ];
 
 interface Props {

@@ -48,12 +48,9 @@ export class JsonUiExporter {
     return out;
   }
 
-  private exportBinding(binding: { binding_name: string; binding_type?: string; source_property_name?: string; target_property_name?: string }): Record<string, unknown> {
-    const out: Record<string, unknown> = { binding_name: binding.binding_name };
-    if (binding.binding_type) out["binding_type"] = binding.binding_type;
-    if (binding.source_property_name) out["source_property_name"] = binding.source_property_name;
-    if (binding.target_property_name) out["target_property_name"] = binding.target_property_name;
-    return out;
+  private exportBinding(binding: object): Record<string, unknown> {
+    // Everything but the editor's own id, so collection bindings survive.
+    return Object.fromEntries(Object.entries(binding).filter(([key, value]) => key !== "id" && value !== undefined && value !== ""));
   }
 
   private normalizeProperties(input: Record<string, unknown>): Record<string, unknown> {

@@ -48,3 +48,7 @@ async function bootstrap(): Promise<void> {
 bootstrap().catch(err => {
   document.body.innerHTML = `<pre style="color:#f88;padding:24px;font-family:monospace;">${String(err?.stack ?? err)}</pre>`;
 });
+
+if ("serviceWorker" in navigator && import.meta.env.PROD && location.protocol.startsWith("http")) {
+  void navigator.serviceWorker.register("./sw.js");
+}

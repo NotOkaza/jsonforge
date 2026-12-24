@@ -1,0 +1,207 @@
+import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { Container } from "../../core/di/Container";
+import { ProjectService } from "../../core/services/ProjectService";
+import { TextureService } from "../../core/services/TextureService";
+import { JsonUiExporter } from "../../core/io/JsonUiExporter";
+import { stripComments } from "../../core/io/applyJson";
+import { Control, Json, Library, addFile, resolve } from "../../core/preview/resolve";
+import { VANILLA, loadVanilla, vanillaSlice } from "../../core/preview/vanilla";
+import { useProjectStore } from "../../state/projectStore";
+import { useJsonDraft } from "../../state/jsonDraft";
+import { findTexture } from "../canvas/textureDrop";
+import { ninesliceResize } from "../canvas/nineslice";
+
+interface Box { w: number; h: number }
+
+/** "100% - 4px", "50%c", 12 ... into UI units. */
+function length(value: any, parent: number, content: number, fallback: number): number {
+  if (typeof value === "number") return value;
+  if (typeof value !== "string" || value === "default" || value === "fill") return fallback;
+  const parts = value.replace(/\s/g, "").match(/[+-]?[\d.]+(%c|%cm|%sm|%|px)?/g) ?? [];
+  return parts.reduce((sum, part) => {
+    const n = parseFloat(part);
+    if (/%(c|cm|sm)$/.test(part)) return sum + (n / 100) * content;
+    return sum + (part.endsWith("%") ? (n / 100) * parent : n);
+  }, 0);
+}
+
+function measure(c: Control, parent: Box): Box {
+  const size = c.props["size"] ?? ["100%", "100%"];
+  const [rw, rh] = Array.isArray(size) ? size : [size, size];
+  if (c.props["type"] === "label") {
+    const text = String(c.props["text"] ?? "");
+    return { w: length(rw, parent.w, 0, Math.min(parent.w || 999, text.length * 6)), h: length(rh, parent.h, 0, 10) };
+  }
+  const guess = { w: length(rw, parent.w, 0, parent.w), h: length(rh, parent.h, 0, parent.h) };
+  const kids = c.children.map(k => measure(k, guess));
+  const stack = c.props["type"] === "stack_panel";
+  const vertical = c.props["orientation"] !== "horizontal";
+  const total = (axis: "w" | "h", sum: boolean) =>
+    kids.reduce((acc, k) => (sum ? acc + k[axis] : Math.max(acc, k[axis])), 0);
+  return {
+    w: length(rw, parent.w, total("w", stack && !vertical), parent.w),
+    h: length(rh, parent.h, total("h", stack && vertical), parent.h)
+  };
+}
+
+const ANCHOR = (a: string): [number, number] => [
+  a.includes("left") ? 0 : a.includes("right") ? 1 : 0.5,
+  a.startsWith("top") ? 0 : a.startsWith("bottom") ? 1 : 0.5
+];
+
+function Texture({ path, box, slice }: { path: string; box: Box; slice: any }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let dead = false;
+    const own = findTexture(Container.resolve<TextureService>(TextureService.NAME).list(), path);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = async () => {
+      const side = own ? null : await vanillaSlice(path);
+      const canvas = ref.current;
+      if (dead || !canvas) return;
+      const raw = slice ?? side?.["nineslice_size"] ?? own?.nineSlice ?? 0;
+      const s: number[] = Array.isArray(raw) ? raw : [raw, raw, raw, raw];
+      const [l = 0, t = 0, r = l, b = t] = s;
+      const sliced = l + t + r + b > 0;
+      const base = side?.["base_size"] ?? own?.baseSize ?? [img.naturalWidth, img.naturalHeight];
+      const [bw, bh] = Array.isArray(base) ? base : [base, base];
+      const w = Math.max(1, Math.round(box.w));
+      const h = Math.max(1, Math.round(box.h));
+      const ctx = canvas.getContext("2d")!;
+      canvas.width = sliced ? w : img.naturalWidth;
+      canvas.height = sliced ? h : img.naturalHeight;
+      ctx.imageSmoothingEnabled = false;
+      if (!sliced) return ctx.drawImage(img, 0, 0);
+      const source = document.createElement("canvas");
+      source.width = bw;
+      source.height = bh;
+      const sctx = source.getContext("2d")!;
+      sctx.imageSmoothingEnabled = false;
+      sctx.drawImage(img, 0, 0, bw, bh);
+      const pixels = sctx.getImageData(0, 0, bw, bh).data;
+      ctx.putImageData(new ImageData(ninesliceResize({ nineslice_size: [l, t, r, b], base_size: [bw, bh] }, pixels, w, h), w, h), 0, 0);
+    };
+    img.src = own?.url ?? `${VANILLA}${path}.png`;
+    return () => {
+      dead = true;
+    };
+  }, [path, box.w, box.h, String(slice)]);
+  return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated" }} />;
+}
+
+function View({ control, box, x, y }: { control: Control; box: Box; x: number; y: number }) {
+  const p = control.props;
+  if (p["visible"] === false) return null;
+  const style: CSSProperties = {
+    position: "absolute", left: x, top: y, width: box.w, height: box.h,
+    zIndex: Number(p["layer"] ?? 0), opacity: Number(p["alpha"] ?? 1),
+    overflow: p["clips_children"] ? "hidden" : "visible"
+  };
+  const stack = p["type"] === "stack_panel";
+  const vertical = p["orientation"] !== "horizontal";
+  const sizes = control.children.map(k => measure(k, box));
+  if (stack) {
+    // "fill" children share whatever the others leave.
+    const axis = vertical ? "h" : "w";
+    const isFill = (k: Control) => k.props["size"]?.[vertical ? 1 : 0] === "fill";
+    const used = sizes.reduce((s, b, i) => s + (isFill(control.children[i]!) ? 0 : b[axis]), 0);
+    const count = control.children.filter(isFill).length;
+    control.children.forEach((k, i) => {
+      if (isFill(k)) sizes[i]![axis] = Math.max(0, (box[axis] - used) / count);
+    });
+  }
+  let cursor = 0;
+  const color = Array.isArray(p["color"]) ? `rgb(${p["color"].slice(0, 3).map((n: number) => n * 255).join(",")})` : "#fff";
+  return (
+    <div style={style} title={control.name}>
+      {p["type"] === "image" && typeof p["texture"] === "string" && <Texture path={p["texture"]} box={box} slice={p["nineslice_size"]} />}
+      {p["type"] === "label" && (
+        <div className="mc-font" style={{
+          color, fontSize: 10 * Number(p["font_scale_factor"] ?? 1), lineHeight: "10px", whiteSpace: "pre-wrap",
+          textAlign: p["text_alignment"] ?? "left", textShadow: p["shadow"] ? "1px 1px 0 #3f3f3f" : undefined,
+          fontFamily: p["font_type"] === "MinecraftTen" ? "MinecraftTen, Minecraft" : "Minecraft"
+        }}>{String(p["text"] ?? "")}</div>
+      )}
+      {control.children.map((child, i) => {
+        const size = sizes[i]!;
+        const offset = Array.isArray(child.props["offset"]) ? child.props["offset"] : [0, 0];
+        const [fx, fy] = ANCHOR(child.props["anchor_from"] ?? "center");
+        const [tx, ty] = ANCHOR(child.props["anchor_to"] ?? "center");
+        let cx = box.w * fx - size.w * tx + length(offset[0], box.w, 0, 0);
+        let cy = box.h * fy - size.h * ty + length(offset[1], box.h, 0, 0);
+        if (stack) {
+          if (vertical) { cy = cursor; cursor += size.h; }
+          else { cx = cursor; cursor += size.w; }
+        }
+        return <View key={i} control={child} box={size} x={cx} y={cy} />;
+      })}
+    </div>
+  );
+}
+
+export function PreviewPanel() {
+  const version = useProjectStore(s => s.version);
+  const draft = useJsonDraft(s => s.text);
+  const [vanilla, setVanilla] = useState<{ lib: Library; globals: Json } | null>(null);
+  const [wanted, setWanted] = useState(false);
+  const [error, setError] = useState("");
+  const [picked, setPicked] = useState("");
+  const [scale, setScale] = useState(1);
+
+  useEffect(() => {
+    if (wanted && !vanilla) loadVanilla().then(setVanilla, e => { setError(e.message); setWanted(false); });
+  }, [wanted, vanilla]);
+
+  const result = useMemo(() => {
+    const warnings = new Set<string>();
+    const project = Container.resolve<ProjectService>(ProjectService.NAME);
+    if (!project.hasProject()) return null;
+    try {
+      const text = draft || new JsonUiExporter().export(project.getMeta().namespace, project.getRoot()).text;
+      const file = JSON.parse(stripComments(text)) as Json;
+      const ns = String(file["namespace"]);
+      const lib: Library = new Map(vanilla?.lib);
+      addFile(lib, file);
+      // Global variables act as defaults for every control.
+      for (const [id, def] of lib) {
+        if (id.startsWith(`${ns}.`) && vanilla) {
+          const globals = Object.fromEntries(Object.entries(vanilla.globals).map(([k, v]) => [`${k}|default`, v]));
+          lib.set(id, { ...globals, ...def });
+        }
+      }
+      const ids = [...lib.keys()].filter(id => id.startsWith(`${ns}.`));
+      const id = ids.includes(picked) ? picked : ids[0] ?? "";
+      return { ids, id, tree: resolve(lib, id, warnings), warnings: [...warnings], error: "" };
+    } catch (err) {
+      return { ids: [], id: "", tree: null, warnings: [], error: String(err) };
+    }
+  }, [version, draft, vanilla, picked]);
+
+  const screen = { w: 384, h: 216 };
+  return (
+    <div className="jf-panel jf-preview">
+      <div className="jf-json-preview__toolbar">
+        <select className="jf-input" value={result?.id ?? ""} onChange={e => setPicked(e.target.value)}>
+          {result?.ids.map(id => <option key={id}>{id}</option>)}
+        </select>
+        <button type="button" className="jf-btn jf-btn--ghost" disabled={wanted} onClick={() => { setError(""); setWanted(true); }}>
+          {vanilla ? "Vanilla aktif" : wanted ? "Memuat..." : "Muat vanilla"}
+        </button>
+        <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setScale(s => (s >= 3 ? 0.5 : s + 0.5))}>{scale}x</button>
+      </div>
+      {(error || result?.error) && <div className="jf-json-preview__error">{error || result?.error}</div>}
+      <div className="jf-preview__stage">
+        <div style={{ position: "relative", width: screen.w * scale, height: screen.h * scale }}>
+          <div style={{ position: "relative", width: screen.w, height: screen.h, transform: `scale(${scale})`, transformOrigin: "0 0", background: "#3a3d42" }}>
+            {result?.tree && (() => {
+              const size = measure(result.tree, screen);
+              return <View control={result.tree} box={size} x={(screen.w - size.w) / 2} y={(screen.h - size.h) / 2} />;
+            })()}
+          </div>
+        </div>
+      </div>
+      {result?.warnings.slice(0, 5).map(w => <div key={w} className="jf-panel__hint">{w}</div>)}
+    </div>
+  );
+}

@@ -1,0 +1,39 @@
+import { stripComments } from "../io/applyJson";
+import { Json, Library, addFile } from "./resolve";
+
+/** Official Mojang samples, fetched on demand and never copied into this repo. */
+export const VANILLA = "https://raw.githubusercontent.com/Mojang/bedrock-samples/main/resource_pack/";
+
+async function getJson(path: string): Promise<Json | null> {
+  try {
+    const res = await fetch(VANILLA + path);
+    return res.ok ? (JSON.parse(stripComments(await res.text()).replace(/,(\s*[}\]])/g, "$1")) as Json) : null;
+  } catch {
+    return null;
+  }
+}
+
+let cache: Promise<{ lib: Library; globals: Json }> | null = null;
+
+export function loadVanilla(): Promise<{ lib: Library; globals: Json }> {
+  cache ??= (async () => {
+    const defs = await getJson("ui/_ui_defs.json");
+    if (!defs) {
+      cache = null;
+      throw new Error("Gagal mengambil UI vanilla. Cek koneksi.");
+    }
+    const lib: Library = new Map();
+    const paths: string[] = defs["ui_defs"];
+    for (let i = 0; i < paths.length; i += 12) {
+      (await Promise.all(paths.slice(i, i + 12).map(getJson))).forEach(f => f && addFile(lib, f));
+    }
+    return { lib, globals: (await getJson("ui/_global_variables.json")) ?? {} };
+  })();
+  return cache;
+}
+
+const slices = new Map<string, Promise<Json | null>>();
+export function vanillaSlice(path: string): Promise<Json | null> {
+  if (!slices.has(path)) slices.set(path, getJson(`${path}.json`));
+  return slices.get(path)!;
+}

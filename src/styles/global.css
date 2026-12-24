@@ -1619,3 +1619,7 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 
 .jf-canvas__ratio { position: absolute; top: 8px; right: 8px; z-index: 5; background: var(--jf-bg-2); border: 1px solid var(--jf-border); border-radius: var(--jf-radius-sm); padding: 4px 6px; }
+.jf-json-preview__toolbar { flex-wrap: wrap; gap: 4px; }
+.jf-json-preview__error { padding: 6px 8px; color: #ff8080; font-size: 12px; }
+.jf-preview { display: flex; flex-direction: column; overflow: auto; }
+.jf-preview__stage { flex: 1; overflow: auto; padding: 8px; }

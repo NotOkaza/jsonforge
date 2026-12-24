@@ -9,6 +9,7 @@ import { CanvasPanel } from "./ui/panels/CanvasPanel";
 import { PropertiesPanel } from "./ui/panels/PropertiesPanel";
 import { TexturesPanel } from "./ui/panels/TexturesPanel";
 import { BindingsPanel } from "./ui/panels/BindingsPanel";
+import { PreviewPanel } from "./ui/panels/PreviewPanel";
 import { JsonPreviewPanel } from "./ui/panels/JsonPreviewPanel";
 import { NewProjectModal } from "./ui/modals/NewProjectModal";
 import { SettingsModal } from "./ui/modals/SettingsModal";
@@ -47,7 +48,7 @@ const DEFAULT_LAYOUT: DockNode = {
     first: {
       direction: "column",
       first: "canvas",
-      second: "json",
+      second: { direction: "row", first: "json", second: "preview", splitPercentage: 50 },
       splitPercentage: 68
     },
     second: {
@@ -251,7 +252,8 @@ export function App() {
       properties: { title: "Properties", content: <PropertiesPanel /> },
       textures: { title: "Textures", content: <TexturesPanel /> },
       bindings: { title: "Bindings", content: <BindingsPanel /> },
-      json: { title: "JSON UI", content: <JsonPreviewPanel /> }
+      json: { title: "JSON UI", content: <JsonPreviewPanel /> },
+      preview: { title: "Preview", content: <PreviewPanel /> }
     }),
     []
   );

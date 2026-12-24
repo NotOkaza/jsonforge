@@ -9,7 +9,8 @@ export type DockId =
   | "properties"
   | "textures"
   | "bindings"
-  | "json";
+  | "json"
+  | "preview";
 
 /** Mosaic 7 stores an n-ary tree but still accepts the old first/second one. */
 export type DockNode = MosaicNode<DockId> | LegacyMosaicNode<DockId>;
