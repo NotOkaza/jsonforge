@@ -22,10 +22,13 @@ const project = () => Container.resolve<ProjectService>(ProjectService.NAME);
 export function readWorkspace(): Workspace {
   if (!project().hasProject()) return { files: {}, active: "" };
   const props = project().getRoot().properties as Record<string, unknown>;
-  const active = String(props[ACTIVE] ?? "ui/screen.json");
-  const files = { ...((props[FILES] as Record<string, string> | undefined) ?? {}) };
-  files[active] = currentText();
-  return { files, active };
+  const stored = { ...((props[FILES] as Record<string, string> | undefined) ?? {}) };
+  let active = String(props[ACTIVE] ?? "ui/screen.json");
+  const text = currentText();
+  // "" means every file was deleted; typing into the empty editor brings one back.
+  if (!active && text.trim() !== "{}") active = "ui/screen.json";
+  if (active) stored[active] = text;
+  return { files: stored, active };
 }
 
 /** The text every panel should show: unapplied typing first. */
@@ -68,15 +71,22 @@ export function saveWorkspace(change: (files: Record<string, string>) => void, o
   const { files, active } = readWorkspace();
   change(files);
   let next = open ?? active;
-  if (!(next in files)) next = Object.keys(files).find(k => !k.endsWith("/")) ?? "ui/screen.json";
+  if (!(next in files) || next.endsWith("/")) next = Object.keys(files).find(k => !k.endsWith("/")) ?? "";
   commit(props => {
     const rest = { ...files };
-    const text = rest[next] ?? `{\n  "namespace": "screen"\n}`;
+    const text = next ? rest[next]! : "{}";
     delete rest[next];
     props[FILES] = rest;
     props[ACTIVE] = next;
-    props[RAW_KEY] = text;
+    props[RAW_KEY] = text || "{}";
   });
+}
+
+/** Undo or redo from a panel, refreshing everything that shows the text. */
+export function step(direction: "undo" | "redo"): void {
+  Container.resolve<HistoryService>(HistoryService.NAME)[direction]();
+  useJsonDraft.setState(s => ({ text: "", stamp: s.stamp + 1 }));
+  useProjectStore.getState().refreshFromServices();
 }
 
 export function otherFiles(): Array<[string, string]> {

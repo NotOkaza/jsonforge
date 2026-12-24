@@ -1,6 +1,6 @@
 import { ReactNode, useState } from "react";
 import { addChild, at, duplicate, entries, move, remove, rename, Path, Json } from "../../core/json/doc";
-import { editDoc } from "../../core/json/workspace";
+import { editDoc, step } from "../../core/json/workspace";
 import { useJsonDoc } from "../../hooks/useJsonDoc";
 import { useJsonSelection } from "../../state/jsonSelection";
 
@@ -39,6 +39,8 @@ function Tree({ data }: { data: Json }) {
   return (
     <div className="jf-panel jf-jsondoc">
       <div className="jf-jsondoc__bar">
+        <button type="button" className="jf-btn jf-btn--ghost" aria-label="Urungkan" onClick={() => step("undo")}>↶</button>
+        <button type="button" className="jf-btn jf-btn--ghost" aria-label="Ulangi" onClick={() => step("redo")}>↷</button>
         <button type="button" className="jf-btn jf-btn--ghost" disabled={!has} onClick={() => act((d, p) => move(d, p, -1))}>↑</button>
         <button type="button" className="jf-btn jf-btn--ghost" disabled={!has} onClick={() => act((d, p) => move(d, p, 1))}>↓</button>
         <button type="button" className="jf-btn jf-btn--ghost" disabled={!has} onClick={() => act((d, p) => duplicate(d, p))}>Duplikat</button>

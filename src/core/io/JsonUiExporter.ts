@@ -15,15 +15,12 @@ export class JsonUiExporter {
     const raw = getRaw(root.properties);
     if (raw) return { json: JSON.parse(stripComments(raw)), text: raw };
     const out: Record<string, unknown> = { namespace };
-    out[root.name] = this.exportNode(root, true);
-    for (const child of this.collectControls(root)) {
-      out[child.name] = this.exportNode(child, false);
-    }
+    out[root.name] = this.exportNode(root);
     const text = JSON.stringify(out, null, 2);
     return { json: out, text };
   }
 
-  private exportNode(node: ElementNode, isRoot: boolean): Record<string, unknown> {
+  private exportNode(node: ElementNode): Record<string, unknown> {
     const type = ElementRegistry.get().get(node.typeId);
     if (!type) return {};
     const props = this.normalizeProperties(node.properties);
@@ -32,24 +29,10 @@ export class JsonUiExporter {
     const bindings = Container.isBooted() ? Container.resolve<BindingService>(BindingService.NAME).get(node.id) : [];
     if (bindings.length > 0) result["bindings"] = bindings.map(b => this.exportBinding(b));
 
-    if (isRoot && node.children.length > 0) {
-      result["controls"] = node.children.map(child => ({ [child.name]: { type: child.typeId } }));
-    } else if (!isRoot && node.children.length > 0) {
-      result["controls"] = node.children.map(child => ({ [child.name]: { type: child.typeId } }));
+    if (node.children.length > 0) {
+      result["controls"] = node.children.map(child => ({ [child.name]: this.exportNode(child) }));
     }
     return result;
-  }
-
-  private collectControls(root: ElementNode): ElementNode[] {
-    const out: ElementNode[] = [];
-    const walk = (node: ElementNode) => {
-      for (const child of node.children) {
-        out.push(child);
-        walk(child);
-      }
-    };
-    walk(root);
-    return out;
   }
 
   private exportBinding(binding: object): Record<string, unknown> {

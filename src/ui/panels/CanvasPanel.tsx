@@ -26,6 +26,7 @@ import { dragPointer } from "../canvas/dragPointer";
 import { usePinchZoom } from "../canvas/usePinchZoom";
 import { AlignMode, alignEntries } from "../canvas/alignment";
 import { PreviewPanel } from "./PreviewPanel";
+import { step } from "../../core/json/workspace";
 import { useJsonDraft } from "../../state/jsonDraft";
 import { HistoryService } from "../../core/services/HistoryService";
 
@@ -193,6 +194,10 @@ export function CanvasPanel() {
   if (draft || typeof root.properties["__raw"] === "string") {
     return (
       <div className="jf-panel jf-canvas jf-canvas--live">
+        <div className="jf-canvas__history">
+          <button type="button" className="jf-btn jf-btn--ghost" aria-label="Urungkan" onClick={() => step("undo")}>↶</button>
+          <button type="button" className="jf-btn jf-btn--ghost" aria-label="Ulangi" onClick={() => step("redo")}>↷</button>
+        </div>
         <PreviewPanel editable />
         {ratio}
       </div>

@@ -1,4 +1,5 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
+import { useMobileTab } from "../../state/mobileTab";
 import { DockId } from "./DockLayout";
 
 const TABS: Array<{ id: DockId; label: string }> = [
@@ -18,9 +19,10 @@ interface Props {
 }
 
 export function MobileLayout({ panels }: Props) {
-  const [active, setActive] = useState<DockId>("canvas");
+  const active = useMobileTab(s => s.active);
   // A tab mounts on first visit, then stays, so startup stays light.
-  const [visited, setVisited] = useState<Set<DockId>>(() => new Set<DockId>(["canvas"]));
+  const [visited, setVisited] = useState<Set<DockId>>(() => new Set<DockId>([active]));
+  useEffect(() => setVisited(seen => new Set(seen).add(active)), [active]);
   return (
     <div className="jf-mobile">
       <div className="jf-mobile__stack">
@@ -37,10 +39,7 @@ export function MobileLayout({ panels }: Props) {
             key={tab.id}
             type="button"
             className={"jf-mobile__tab" + (tab.id === active ? " jf-mobile__tab--active" : "")}
-            onClick={() => {
-              setActive(tab.id);
-              setVisited(seen => new Set(seen).add(tab.id));
-            }}
+            onClick={() => useMobileTab.setState({ active: tab.id })}
           >
             {tab.label}
           </button>

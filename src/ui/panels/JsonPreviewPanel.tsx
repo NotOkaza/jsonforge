@@ -15,7 +15,8 @@ const SCHEMA_URL = "https://kalmemarq.github.io/Bugrock-JSON-UI-Schemas/ui.schem
 
 export function JsonPreviewPanel() {
   const version = useProjectStore(s => s.version);
-  const [text, setText] = useState("{}");
+  const [doc, setDoc] = useState({ path: "", text: "{}" });
+  const text = doc.text;
 
   const [edited, setEdited] = useState(false);
   const [error, setError] = useState("");
@@ -31,6 +32,7 @@ export function JsonPreviewPanel() {
   const exporter = useMemo(() => new JsonUiExporter(), []);
   const stamp = useJsonDraft(s => s.stamp);
   const active = readWorkspace().active || "ui/screen.json";
+  const setText = (next: string) => setDoc({ path: active, text: next });
   // An edit from another panel or another file replaces whatever was being typed.
   useEffect(() => { setEdited(false); setError(""); }, [stamp]);
 
@@ -42,13 +44,18 @@ export function JsonPreviewPanel() {
     }
     // Never overwrite what is being typed.
     if (edited) return;
+    const fresh = () => getRaw(project.getRoot().properties) || exporter.export(project.getMeta().namespace, project.getRoot()).text;
+    if (doc.path !== active) {
+      setText(fresh());
+      return;
+    }
     // Serializing the whole tree into Monaco on every version bump would run
     // once per frame while dragging; the preview can lag a moment behind.
     const timer = setTimeout(() => {
-      setText(getRaw(project.getRoot().properties) || exporter.export(project.getMeta().namespace, project.getRoot()).text);
+      setText(fresh());
     }, 150);
     return () => clearTimeout(timer);
-  }, [version, exporter, edited]);
+  }, [version, exporter, edited, active, doc.path]);
 
   const applyRef = useRef<() => void>(() => undefined);
   const apply = () => {
@@ -87,7 +94,7 @@ export function JsonPreviewPanel() {
         <Editor
           height="100%"
           language="json"
-          path={`file:///${active}`}
+          path={`file:///${doc.path || active}`}
           theme="vs-dark"
           value={text}
           onChange={(value, event) => {

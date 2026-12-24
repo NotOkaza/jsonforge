@@ -1643,3 +1643,6 @@ input, select, textarea { font: inherit; color: inherit; }
 .jf-jsondoc__prop > span { width: 34%; flex: none; overflow-wrap: anywhere; font-size: 12px; }
 .jf-jsondoc__prop > textarea, .jf-jsondoc__prop > input { flex: 1; min-width: 0; resize: vertical; font-family: monospace; }
 .jf-preview--edit .jf-preview__stage { touch-action: none; }
+.jf-dialog { display: flex; flex-direction: column; gap: 12px; padding: 16px; width: min(340px, 90vw); margin: auto; }
+.jf-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.jf-canvas__history { display: flex; gap: 4px; padding: 4px 6px; }
