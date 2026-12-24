@@ -134,6 +134,14 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
     const bag: Json = {};
     for (const [k, v] of Object.entries(def["property_bag"] ?? {})) bag[k] = evaluate(v, vars);
 
+    // "view" bindings within one control, fed by property_bag values.
+    for (const rule of (evaluate(def["bindings"], vars) ?? []) as Json[]) {
+      if (rule["binding_type"] !== "view" || rule["source_control_name"]) continue;
+      const source = String(rule["source_property_name"] ?? "");
+      const value = evaluate(evaluate(source, vars), vars, bag);
+      if (value !== undefined && value !== source) bag[String(rule["target_property_name"])] = value;
+    }
+
     const props: Json = {};
     for (const [k, v] of Object.entries(def)) {
       if (k.startsWith("$") || k.startsWith("__") || k === "controls") continue;
