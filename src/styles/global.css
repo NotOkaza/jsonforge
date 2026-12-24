@@ -301,7 +301,6 @@ input, select, textarea { font: inherit; color: inherit; }
   color: var(--jf-text-faint);
 }
 .jf-canvas__empty-content { text-align: center; }
-.jf-canvas__stage { will-change: transform; }
 .jf-canvas__toolbar {
   position: absolute;
   bottom: 12px;
@@ -532,6 +531,7 @@ input, select, textarea { font: inherit; color: inherit; }
   overflow: hidden;
 }
 .jf-texture-card__thumb {
+  image-rendering: pixelated;
   width: 100%;
   aspect-ratio: 1;
   background-color: rgba(255, 255, 255, 0.04);
@@ -1617,3 +1617,5 @@ input, select, textarea { font: inherit; color: inherit; }
   margin: 4px 6px;
   background: var(--jf-border, #3a3a42);
 }
+
+.jf-canvas__ratio { position: absolute; top: 8px; right: 8px; z-index: 5; background: var(--jf-bg-2); border: 1px solid var(--jf-border); border-radius: var(--jf-radius-sm); padding: 4px 6px; }

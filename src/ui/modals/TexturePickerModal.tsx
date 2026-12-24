@@ -66,7 +66,10 @@ export function TexturePickerModal({ open, value, onClose, onPick }: Props) {
     const meta = await service.upload(png);
     if (json) {
       try {
-        const parsed = JSON.parse(await json.text()) as { nineslice_size?: number | number[] };
+        const parsed = JSON.parse(await json.text()) as { nineslice_size?: number | number[]; base_size?: number | [number, number] };
+        const base = parsed.base_size;
+        if (typeof base === "number") meta.baseSize = [base, base];
+        else if (Array.isArray(base)) meta.baseSize = [base[0], base[1]];
         const size = parsed.nineslice_size;
         if (typeof size === "number") service.setNineSlice(meta.id, [size, size, size, size]);
         else if (Array.isArray(size)) {

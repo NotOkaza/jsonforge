@@ -473,7 +473,9 @@ export function hudScreenTemplate(routes: ScreenRoute[]): string {
   // vanilla screen on some versions and the HUD comes back empty.
   const doc = {
     namespace: "hud",
-    hud_screen: {
+    // `hud_screen` has no control list of its own; the visible HUD lives in
+    // `root_panel`, so that is the list to append to.
+    root_panel: {
       modifications: controls
     }
   };

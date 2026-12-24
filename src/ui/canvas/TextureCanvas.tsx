@@ -51,12 +51,14 @@ export function TextureCanvas({ texture, width, height, nineSlice, grayscale, ti
       const ctx = canvas.getContext("2d");
       if (!ctx || img.naturalWidth === 0) return;
 
-      canvas.width = w;
-      canvas.height = h;
+      const sliced = slice.some(v => v !== 0);
+      const native = !sliced && !tiled;
+      canvas.width = native ? img.naturalWidth : w;
+      canvas.height = native ? img.naturalHeight : h;
       ctx.imageSmoothingEnabled = false;
-      ctx.clearRect(0, 0, w, h);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      if (!slice.some(v => v !== 0)) {
+      if (!sliced) {
         if (tiled) {
           const pattern = ctx.createPattern(img, "repeat");
           if (pattern) {
@@ -65,7 +67,7 @@ export function TextureCanvas({ texture, width, height, nineSlice, grayscale, ti
             return;
           }
         }
-        ctx.drawImage(img, 0, 0, w, h);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         return;
       }
 

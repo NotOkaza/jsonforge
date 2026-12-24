@@ -45,6 +45,8 @@ export interface SerializeOptions {
    * the art, and a control value would take priority over that file.
    */
   omitControlNineslice?: boolean;
+  /** Nine-slice the texture's own sidecar will carry, if any. */
+  sidecarSlice?(texture: string): number[] | undefined;
   /**
    * Makes the top level panel fill its parent instead of carrying the size of
    * the drawn node. The scoreboard export needs it: the vanilla sidebar decides
@@ -575,7 +577,10 @@ export class ScreenSerializer {
     json["offset"] = this.offsetOf(node, ctx);
 
     const nineslice = node.properties["nineslice_size"];
-    if (!ctx.omitNineslice && Array.isArray(nineslice) && nineslice.some(v => v !== 0)) {
+    const source = node.properties["texture"] ?? node.properties["default_texture"];
+    const sidecar = typeof source === "string" ? this.options.sidecarSlice?.(source) : undefined;
+    const covered = ctx.omitNineslice && sidecar?.join() === String(nineslice);
+    if (!covered && Array.isArray(nineslice) && nineslice.some(v => v !== 0)) {
       json["nineslice_size"] = nineslice;
     }
 

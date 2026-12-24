@@ -27,6 +27,15 @@ import { usePinchZoom } from "../canvas/usePinchZoom";
 import { AlignMode, alignEntries } from "../canvas/alignment";
 import { HistoryService } from "../../core/services/HistoryService";
 
+/** Screen widths in UI units for a 216 unit tall screen. */
+const SCREEN_WIDTHS: Array<[string, number]> = [
+  ["4:3", 288],
+  ["16:10", 346],
+  ["16:9", 384],
+  ["18:9", 432],
+  ["20:9", 480]
+];
+
 export function CanvasPanel() {
   const version = useProjectStore(s => s.version);
   const clearSelection = useProjectStore(s => s.clearSelection);
@@ -215,6 +224,24 @@ export function CanvasPanel() {
           <SelectionOverlay rootBox={rootBox} />
         </div>
       </div>
+      <select
+        className="jf-canvas__ratio"
+        aria-label="Rasio layar"
+        value={SCREEN_WIDTHS.find(([, width]) => width === rootSize[0])?.[1] ?? ""}
+        onClick={e => e.stopPropagation()}
+        onPointerDown={e => e.stopPropagation()}
+        onChange={e => {
+          const next: [number, number] = [Number(e.target.value), rootSize[1]];
+          setPropertyLive(root.id, "size", next);
+          commitPropertyBatch([{ elementId: root.id, key: "size", prev: rootSize, next }], "Screen ratio");
+          requestAnimationFrame(fitToView);
+        }}
+      >
+        <option value="" disabled>Rasio</option>
+        {SCREEN_WIDTHS.map(([label, width]) => (
+          <option key={label} value={width}>{label}</option>
+        ))}
+      </select>
       <CanvasToolbar
         onReset={fitToView}
         onIn={zoomIn}

@@ -60,24 +60,35 @@ export function ninesliceResize(
     }
   };
 
+  // Borders wider than the box would overlap, so they shrink to fit.
+  const fit = (a: number, b: number, size: number): [number, number] => {
+    if (a + b <= size) return [a, b];
+    const first = Math.round((size * a) / (a + b));
+    return [first, size - first];
+  };
+  const [dl, dr] = fit(left, right, newWidth);
+  const [dt, db] = fit(top, bottom, newHeight);
+
   const midSrcW = baseWidth - left - right;
   const midSrcH = baseHeight - top - bottom;
-  const midDestW = newWidth - left - right;
-  const midDestH = newHeight - top - bottom;
-  const rightDestX = left + midDestW;
-  const bottomDestY = top + midDestH;
+  const midDestW = newWidth - dl - dr;
+  const midDestH = newHeight - dt - db;
+  const rightDestX = newWidth - dr;
+  const bottomDestY = newHeight - db;
+  const rightSrcX = baseWidth - right;
+  const bottomSrcY = baseHeight - bottom;
 
-  stretch(0, 0, left, top, 0, 0, left, top);
-  stretch(left, 0, midSrcW, top, left, 0, midDestW, top);
-  stretch(baseWidth - right, 0, right, top, rightDestX, 0, right, top);
+  stretch(0, 0, left, top, 0, 0, dl, dt);
+  stretch(left, 0, midSrcW, top, dl, 0, midDestW, dt);
+  stretch(rightSrcX, 0, right, top, rightDestX, 0, dr, dt);
 
-  stretch(0, top, left, midSrcH, 0, top, left, midDestH);
-  stretch(left, top, midSrcW, midSrcH, left, top, midDestW, midDestH);
-  stretch(baseWidth - right, top, right, midSrcH, rightDestX, top, right, midDestH);
+  stretch(0, top, left, midSrcH, 0, dt, dl, midDestH);
+  stretch(left, top, midSrcW, midSrcH, dl, dt, midDestW, midDestH);
+  stretch(rightSrcX, top, right, midSrcH, rightDestX, dt, dr, midDestH);
 
-  stretch(0, baseHeight - bottom, left, bottom, 0, bottomDestY, left, bottom);
-  stretch(left, baseHeight - bottom, midSrcW, bottom, left, bottomDestY, midDestW, bottom);
-  stretch(baseWidth - right, baseHeight - bottom, right, bottom, rightDestX, bottomDestY, right, bottom);
+  stretch(0, bottomSrcY, left, bottom, 0, bottomDestY, dl, db);
+  stretch(left, bottomSrcY, midSrcW, bottom, dl, bottomDestY, midDestW, db);
+  stretch(rightSrcX, bottomSrcY, right, bottom, rightDestX, bottomDestY, dr, db);
 
   return output;
 }

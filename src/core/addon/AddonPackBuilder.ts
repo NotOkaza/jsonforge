@@ -1,3 +1,4 @@
+import { findTexture } from "../../ui/canvas/textureDrop";
 /**
  * Builds the .mcaddon out of the editor screens.
  *
@@ -91,6 +92,8 @@ export class AddonPackBuilder {
         namespace,
         resolveTexture: collector.resolve,
         omitControlNineslice: true,
+        sidecarSlice: name =>
+          findTexture(Container.resolve<TextureService>(TextureService.NAME).list(), name)?.nineSlice,
         scaleMode: scoreboard ? "absolute" : options.scaleMode ?? "fit",
         fillParent: scoreboard,
         titleFlag: sanitizeFlag(screen.name),
