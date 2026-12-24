@@ -11,7 +11,8 @@ import { useProjectStore } from "../../state/projectStore";
 import { useJsonDraft } from "../../state/jsonDraft";
 import { useJsonSelection } from "../../state/jsonSelection";
 import { annotate, at, shift } from "../../core/json/doc";
-import { editDoc, otherFiles } from "../../core/json/workspace";
+import { editDoc, otherFiles, step } from "../../core/json/workspace";
+import { Menu, MenuItem } from "../Menu";
 import { entryOf } from "../../core/io/rawJson";
 import { findTexture } from "../canvas/textureDrop";
 import { createContext, useContext } from "react";
@@ -318,7 +319,7 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   );
 }
 
-export function PreviewPanel({ editable = false }: { editable?: boolean }) {
+export function PreviewPanel({ editable = false, extra = [] }: { editable?: boolean; extra?: MenuItem[] }) {
   const version = useProjectStore(s => s.version);
   const draft = useJsonDraft(s => s.text);
   const stamp = useJsonDraft(s => s.stamp);
@@ -408,7 +409,7 @@ export function PreviewPanel({ editable = false }: { editable?: boolean }) {
   const screen = { w: sw, h: sh };
   return (
     <div className={"jf-panel jf-preview" + (editable ? " jf-preview--edit" : "")}>
-      <div className="jf-json-preview__toolbar">
+      <div className="jf-bar">
         <select className="jf-input" value={result?.id ?? ""} onChange={e => setPicked(e.target.value)}>
           {result?.ids.map(id => <option key={id}>{id}</option>)}
         </select>
@@ -418,11 +419,19 @@ export function PreviewPanel({ editable = false }: { editable?: boolean }) {
             {playing ? <path d="M3 2h3v10H3zM8 2h3v10H8z" /> : <path d="M3 1.5v11L12 7z" />}
           </svg>
         </button>
-        <button type="button" className="jf-btn jf-btn--ghost" disabled={wanted} onClick={() => { setError(""); setWanted(true); }}>
-          {vanilla ? "Vanilla aktif" : wanted ? "Memuat..." : "Muat vanilla"}
-        </button>
-        <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setScale(s => (s >= 3 ? 0.5 : s + 0.5))}>{scale}x</button>
-        {moving && <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setRun(n => n + 1)}>Ulang anim</button>}
+        {editable && (
+          <>
+            <button type="button" className="jf-btn jf-btn--ghost" aria-label="Urungkan" onClick={() => step("undo")}>↶</button>
+            <button type="button" className="jf-btn jf-btn--ghost" aria-label="Ulangi" onClick={() => step("redo")}>↷</button>
+          </>
+        )}
+        <Menu items={[
+          { label: vanilla ? "Vanilla aktif" : wanted ? "Memuat vanilla..." : "Muat vanilla", disabled: wanted, run: () => { setError(""); setWanted(true); } },
+          { label: `Perbesar (${scale}x)`, disabled: scale >= 3, run: () => setScale(v => v + 0.5) },
+          { label: `Perkecil (${scale}x)`, disabled: scale <= 0.5, run: () => setScale(v => v - 0.5) },
+          { label: "Ulang animasi", disabled: !moving, run: () => setRun(n => n + 1) },
+          ...extra
+        ]} />
       </div>
       {(error || result?.error) && <div className="jf-json-preview__error">{error || result?.error}</div>}
       <div className="jf-preview__stage">

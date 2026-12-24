@@ -8,6 +8,7 @@ import { useProjectStore } from "../../state/projectStore";
 import { attachEditorKit } from "../editorKit/kit";
 import "../editorKit/kit.css";
 import { useJsonDraft } from "../../state/jsonDraft";
+import { Menu } from "../Menu";
 import { applyEdited, getRaw } from "../../core/io/rawJson";
 import { readWorkspace } from "../../core/json/workspace";
 
@@ -75,18 +76,16 @@ export function JsonPreviewPanel() {
 
   return (
     <div className={"jf-panel jf-json-preview" + (full ? " jf-json-preview--full" : "")}>
-      <div className="jf-json-preview__toolbar">
-        {full && (
-          <>
-            <button type="button" className="jf-btn jf-btn--ghost" aria-label="Tutup layar penuh" onClick={() => setFull(false)}>✕</button>
-            <span className="jf-json-preview__name">{active}</span>
-          </>
-        )}
+      <div className="jf-json-preview__toolbar jf-bar">
+        {full && <button type="button" className="jf-btn jf-btn--ghost" aria-label="Tutup layar penuh" onClick={() => setFull(false)}>✕</button>}
+        <span className="jf-json-preview__name jf-bar__grow">{active}</span>
         <button type="button" className="jf-btn jf-btn--primary" disabled={!edited} onClick={apply}>Terapkan</button>
-        {!full && <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setFull(true)}>⛶ Penuh</button>}
-        <button type="button" className="jf-btn jf-btn--ghost" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>Wrap: {wrap ? "on" : "off"}</button>
-        <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setFontSize(n => Math.max(10, n - 1))}>A-</button>
-        <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setFontSize(n => Math.min(24, n + 1))}>A+</button>
+        <Menu items={[
+          { label: full ? "Keluar layar penuh" : "Layar penuh", run: () => setFull(!full) },
+          { label: `Wrap: ${wrap ? "on" : "off"}`, run: () => setWrap(!wrap) },
+          { label: "Huruf lebih kecil", run: () => setFontSize(n => Math.max(10, n - 1)) },
+          { label: "Huruf lebih besar", run: () => setFontSize(n => Math.min(24, n + 1)) }
+        ]} />
       </div>
       {error && <div className="jf-json-preview__error" role="alert">{error}</div>}
       <div className="jf-json-preview__body">

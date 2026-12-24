@@ -3,6 +3,7 @@ import { addChild, at, duplicate, entries, move, remove, rename, Path, Json } fr
 import { editDoc, step } from "../../core/json/workspace";
 import { useJsonDoc } from "../../hooks/useJsonDoc";
 import { useJsonSelection } from "../../state/jsonSelection";
+import { Menu } from "../Menu";
 
 const TYPES = ["panel", "image", "label", "button", "stack_panel", "grid", "scroll_view", "toggle", "custom"];
 
@@ -38,13 +39,16 @@ function Tree({ data }: { data: Json }) {
   const has = Boolean(selected && at(data, selected));
   return (
     <div className="jf-panel jf-jsondoc">
-      <div className="jf-jsondoc__bar">
+      <div className="jf-bar">
+        <span className="jf-bar__grow">{has ? String(selected![selected!.length - 1]) : "Pilih elemen"}</span>
         <button type="button" className="jf-btn jf-btn--ghost" aria-label="Urungkan" onClick={() => step("undo")}>↶</button>
         <button type="button" className="jf-btn jf-btn--ghost" aria-label="Ulangi" onClick={() => step("redo")}>↷</button>
-        <button type="button" className="jf-btn jf-btn--ghost" disabled={!has} onClick={() => act((d, p) => move(d, p, -1))}>↑</button>
-        <button type="button" className="jf-btn jf-btn--ghost" disabled={!has} onClick={() => act((d, p) => move(d, p, 1))}>↓</button>
-        <button type="button" className="jf-btn jf-btn--ghost" disabled={!has} onClick={() => act((d, p) => duplicate(d, p))}>Duplikat</button>
-        <button type="button" className="jf-btn jf-btn--ghost" disabled={!has} onClick={() => act((d, p) => { remove(d, p); return null; })}>Hapus</button>
+        <Menu items={[
+          { label: "Naikkan", disabled: !has, run: () => act((d, p) => move(d, p, -1)) },
+          { label: "Turunkan", disabled: !has, run: () => act((d, p) => move(d, p, 1)) },
+          { label: "Duplikat", disabled: !has, run: () => act((d, p) => duplicate(d, p)) },
+          { label: "Hapus", disabled: !has, run: () => act((d, p) => { remove(d, p); return null; }) }
+        ]} />
       </div>
       {error && <div className="jf-json-preview__error">{error}</div>}
       <div className="jf-jsondoc__list">

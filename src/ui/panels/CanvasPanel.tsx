@@ -1,17 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
-  AlignCenterHorizontal,
-  AlignCenterVertical,
-  AlignEndHorizontal,
-  AlignEndVertical,
-  AlignStartHorizontal,
-  AlignStartVertical,
-  Eye,
   Minus,
-  Pencil,
   Plus,
   Redo2,
-  RotateCcw,
   Undo2
 } from "lucide-react";
 import { Container } from "../../core/di/Container";
@@ -25,8 +16,8 @@ import { ResolvedBox } from "../canvas/anchorMath";
 import { dragPointer } from "../canvas/dragPointer";
 import { usePinchZoom } from "../canvas/usePinchZoom";
 import { AlignMode, alignEntries } from "../canvas/alignment";
+import { Menu, MenuItem } from "../Menu";
 import { PreviewPanel } from "./PreviewPanel";
-import { step } from "../../core/json/workspace";
 import { useJsonDraft } from "../../state/jsonDraft";
 import { HistoryService } from "../../core/services/HistoryService";
 
@@ -169,37 +160,22 @@ export function CanvasPanel() {
   const rootSize = (root.properties["size"] as [number, number]) ?? [1600, 900];
   const rootBox: ResolvedBox = { x: 0, y: 0, width: rootSize[0], height: rootSize[1] };
 
-  const ratio = (
-      <select
-        className="jf-canvas__ratio"
-        aria-label="Rasio layar"
-        value={SCREEN_WIDTHS.find(([, width]) => width === rootSize[0])?.[1] ?? ""}
-        onClick={e => e.stopPropagation()}
-        onPointerDown={e => e.stopPropagation()}
-        onChange={e => {
-          const next: [number, number] = [Number(e.target.value), rootSize[1]];
-          setPropertyLive(root.id, "size", next);
-          commitPropertyBatch([{ elementId: root.id, key: "size", prev: rootSize, next }], "Screen ratio");
-          requestAnimationFrame(fitToView);
-        }}
-      >
-        <option value="" disabled>Rasio</option>
-        {SCREEN_WIDTHS.map(([label, width]) => (
-          <option key={label} value={width}>{label}</option>
-        ))}
-      </select>
-  );
+  const setRatio = (width: number) => {
+    const next: [number, number] = [width, rootSize[1]];
+    setPropertyLive(root.id, "size", next);
+    commitPropertyBatch([{ elementId: root.id, key: "size", prev: rootSize, next }], "Screen ratio");
+    requestAnimationFrame(fitToView);
+  };
+  const ratios: MenuItem[] = SCREEN_WIDTHS.map(([label, width]) => ({
+    label: `Rasio ${label}${width === rootSize[0] ? " ✓" : ""}`,
+    run: () => setRatio(width)
+  }));
 
   // Hand written or unapplied JSON: draw what the JSON says, not the old tree.
   if (draft || typeof root.properties["__raw"] === "string") {
     return (
       <div className="jf-panel jf-canvas jf-canvas--live">
-        <div className="jf-canvas__history">
-          <button type="button" className="jf-btn jf-btn--ghost" aria-label="Urungkan" onClick={() => step("undo")}>↶</button>
-          <button type="button" className="jf-btn jf-btn--ghost" aria-label="Ulangi" onClick={() => step("redo")}>↷</button>
-        </div>
-        <PreviewPanel editable />
-        {ratio}
+        <PreviewPanel editable extra={ratios} />
       </div>
     );
   }
@@ -263,13 +239,12 @@ export function CanvasPanel() {
           <SelectionOverlay rootBox={rootBox} />
         </div>
       </div>
-      {ratio}
       <CanvasToolbar
+        extra={ratios}
         onReset={fitToView}
         onIn={zoomIn}
         onOut={zoomOut}
         zoom={zoom}
-        spaceDown={spaceDown}
         viewMode={viewMode}
         onToggleView={toggleViewMode}
         hasSelection={selection.length > 0}
@@ -294,8 +269,8 @@ export function CanvasPanel() {
 }
 
 interface ToolbarProps {
+  extra: MenuItem[];
   zoom: number;
-  spaceDown: boolean;
   viewMode: "edit" | "preview";
   hasSelection: boolean;
   canUndo: boolean;
@@ -309,18 +284,18 @@ interface ToolbarProps {
   onAlign(mode: AlignMode): void;
 }
 
-const ALIGN_BUTTONS: Array<{ mode: AlignMode; title: string; icon: typeof AlignStartVertical }> = [
-  { mode: "left", title: "Align left", icon: AlignStartVertical },
-  { mode: "center-h", title: "Center horizontally", icon: AlignCenterVertical },
-  { mode: "right", title: "Align right", icon: AlignEndVertical },
-  { mode: "top", title: "Align top", icon: AlignStartHorizontal },
-  { mode: "center-v", title: "Center vertically", icon: AlignCenterHorizontal },
-  { mode: "bottom", title: "Align bottom", icon: AlignEndHorizontal }
+const ALIGN_BUTTONS: Array<{ mode: AlignMode; title: string }> = [
+  { mode: "left", title: "Align left" },
+  { mode: "center-h", title: "Center horizontally" },
+  { mode: "right", title: "Align right" },
+  { mode: "top", title: "Align top" },
+  { mode: "center-v", title: "Center vertically" },
+  { mode: "bottom", title: "Align bottom" }
 ];
 
 function CanvasToolbar({
+  extra,
   zoom,
-  spaceDown,
   viewMode,
   hasSelection,
   canUndo,
@@ -342,28 +317,6 @@ function CanvasToolbar({
         <Redo2 size={13} strokeWidth={1.75} />
       </button>
       <span className="jf-canvas__divider" />
-      {ALIGN_BUTTONS.map(({ mode, title, icon: Icon }) => (
-        <button
-          key={mode}
-          type="button"
-          className="jf-icon-btn"
-          title={title}
-          disabled={!hasSelection}
-          onClick={() => onAlign(mode)}
-        >
-          <Icon size={13} strokeWidth={1.75} />
-        </button>
-      ))}
-      <span className="jf-canvas__divider" />
-      <button
-        type="button"
-        className={"jf-icon-btn" + (viewMode === "preview" ? " jf-icon-btn--active" : "")}
-        title={viewMode === "preview" ? "Switch to edit mode" : "Preview (hide outlines)"}
-        onClick={onToggleView}
-      >
-        {viewMode === "preview" ? <Pencil size={13} strokeWidth={1.75} /> : <Eye size={13} strokeWidth={1.75} />}
-      </button>
-      <span className="jf-canvas__divider" />
       <button type="button" className="jf-icon-btn" title="Zoom out (wheel down)" onClick={onOut}>
         <Minus size={13} strokeWidth={2} />
       </button>
@@ -371,10 +324,12 @@ function CanvasToolbar({
       <button type="button" className="jf-icon-btn" title="Zoom in (wheel up)" onClick={onIn}>
         <Plus size={13} strokeWidth={2} />
       </button>
-      <button type="button" className="jf-icon-btn" title="Reset view" onClick={onReset}>
-        <RotateCcw size={13} strokeWidth={1.75} />
-      </button>
-      <span className="jf-canvas__hint">{spaceDown ? "PAN" : "drag · wheel zoom"}</span>
+      <Menu items={[
+        { label: viewMode === "preview" ? "Mode edit" : "Sembunyikan garis bantu", run: onToggleView },
+        { label: "Reset tampilan", run: onReset },
+        ...ALIGN_BUTTONS.map(({ mode, title }) => ({ label: title, disabled: !hasSelection, run: () => onAlign(mode) })),
+        ...extra
+      ]} />
     </div>
   );
 }

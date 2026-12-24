@@ -1646,3 +1646,11 @@ input, select, textarea { font: inherit; color: inherit; }
 .jf-dialog { display: flex; flex-direction: column; gap: 12px; padding: 16px; width: min(340px, 90vw); margin: auto; }
 .jf-dialog__actions { display: flex; justify-content: flex-end; gap: 8px; }
 .jf-canvas__history { display: flex; gap: 4px; padding: 4px 6px; }
+.jf-menu__button { min-width: 36px; flex: none; font-size: 18px; line-height: 1; }
+.jf-menu__backdrop { position: fixed; inset: 0; z-index: 20000; }
+.jf-menu { position: fixed; min-width: 180px; max-height: 60vh; overflow: auto; background: #252526; border: 1px solid #454545; border-radius: 8px; padding: 4px 0; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+.jf-menu button { display: block; width: 100%; min-height: 40px; padding: 8px 16px; text-align: left; background: none; border: 0; color: #ddd; font-size: 14px; }
+.jf-menu button:disabled { opacity: 0.4; }
+.jf-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 6px; flex: none; }
+.jf-bar > select, .jf-bar > .jf-bar__grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jf-bar > .jf-btn { flex: none; min-width: 36px; min-height: 34px; }

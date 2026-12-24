@@ -3,6 +3,7 @@ import JSZip from "jszip";
 import { readWorkspace, saveWorkspace, step } from "../../core/json/workspace";
 import { useProjectStore } from "../../state/projectStore";
 import { useMobileTab } from "../../state/mobileTab";
+import { Menu } from "../Menu";
 import { useJsonSelection } from "../../state/jsonSelection";
 
 const clean = (path: string) => path.trim().replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\//, "");
@@ -151,27 +152,28 @@ export function ManagerPanel() {
 
   return (
     <div className="jf-panel jf-jsondoc">
-      <div className="jf-jsondoc__bar">
+      <div className="jf-bar">
+        <span className="jf-bar__grow">/{folder} · {all.filter(p => !p.endsWith("/")).length} file</span>
         <button type="button" className="jf-btn jf-btn--primary" onClick={newFile}>+ File</button>
-        <button type="button" className="jf-btn jf-btn--ghost" onClick={newFolder}>+ Folder</button>
-        <button type="button" className="jf-btn jf-btn--ghost" onClick={() => inputs.files.current?.click()}>Import</button>
-        <button type="button" className="jf-btn jf-btn--ghost" onClick={() => inputs.zip.current?.click()}>Import ZIP</button>
-        <button type="button" className="jf-btn jf-btn--ghost" onClick={() => inputs.dir.current?.click()}>Import Folder</button>
-        <button type="button" className="jf-btn jf-btn--ghost" aria-label="Urungkan" onClick={() => step("undo")}>↶</button>
-        <button type="button" className="jf-btn jf-btn--ghost" aria-label="Ulangi" onClick={() => step("redo")}>↷</button>
+        <Menu items={[
+          { label: "Folder baru", run: newFolder },
+          { label: "Import file", run: () => inputs.files.current?.click() },
+          { label: "Import ZIP", run: () => inputs.zip.current?.click() },
+          { label: "Import folder", run: () => inputs.dir.current?.click() },
+          { label: "Urungkan", run: () => step("undo") },
+          { label: "Ulangi", run: () => step("redo") }
+        ]} />
         <input ref={inputs.files} type="file" accept=".json,application/json" multiple hidden onChange={pick} />
         <input ref={inputs.zip} type="file" accept=".zip,.mcpack,.mcaddon" hidden onChange={pickZip} />
         <input ref={inputs.dir} type="file" multiple hidden onChange={pick} {...{ webkitdirectory: "" }} />
       </div>
       {note && <div className="jf-panel__hint">{note}</div>}
-      <div className="jf-panel__hint">/{folder} · {all.filter(p => !p.endsWith("/")).length} file</div>
       <div className="jf-jsondoc__list">
         {folder && <button type="button" className="jf-jsondoc__row" onClick={() => setFolder(folder.replace(/[^/]+\/$/, ""))}>⬑ ..</button>}
         {[...folders].map(name => (
           <div key={name} className="jf-jsondoc__file">
             <button type="button" className="jf-jsondoc__row" onClick={() => setFolder(`${folder}${name}/`)}>📁 {name}</button>
-            <button type="button" className="jf-btn jf-btn--ghost" aria-label={`Ganti nama ${name}`} onClick={() => rename(`${name}/`)}>✎</button>
-            <button type="button" className="jf-btn jf-btn--ghost" aria-label={`Hapus ${name}`} onClick={() => erase(`${name}/`)}>✕</button>
+            <Menu label={`Opsi ${name}`} items={[{ label: "Ganti nama", run: () => rename(`${name}/`) }, { label: "Hapus", run: () => erase(`${name}/`) }]} />
           </div>
         ))}
         {here.map(name => {
@@ -180,8 +182,7 @@ export function ManagerPanel() {
             <div key={path} className="jf-jsondoc__file">
               <button type="button" className={"jf-jsondoc__row" + (path === active ? " jf-jsondoc__row--on" : "")}
                 onClick={() => open(path)}>📄 {name}</button>
-              <button type="button" className="jf-btn jf-btn--ghost" aria-label={`Ganti nama ${name}`} onClick={() => rename(name)}>✎</button>
-              <button type="button" className="jf-btn jf-btn--ghost" aria-label={`Hapus ${name}`} onClick={() => erase(name)}>✕</button>
+              <Menu label={`Opsi ${name}`} items={[{ label: "Ganti nama", run: () => rename(name) }, { label: "Hapus", run: () => erase(name) }]} />
             </div>
           );
         })}
