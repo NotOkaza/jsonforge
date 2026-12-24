@@ -5,7 +5,8 @@ import { TextureService } from "../../core/services/TextureService";
 import { JsonUiExporter } from "../../core/io/JsonUiExporter";
 import { stripComments } from "../../core/io/applyJson";
 import { Control, Json, Library, addFile, resolve } from "../../core/preview/resolve";
-import { VANILLA, loadVanilla, vanillaSlice } from "../../core/preview/vanilla";
+import { VANILLA, lang, loadVanilla, vanillaSlice } from "../../core/preview/vanilla";
+import { fontFamily, measureText, runs, textScale } from "../../core/preview/text";
 import { useProjectStore } from "../../state/projectStore";
 import { useJsonDraft } from "../../state/jsonDraft";
 import { entryOf } from "../../core/io/rawJson";
@@ -29,12 +30,28 @@ function length(value: any, parent: number, content: number, fallback: number): 
   }, 0);
 }
 
+/** Applies min_size and max_size. */
+function bounded(p: Json, box: Box, parent: Box): Box {
+  const at = (key: string, i: number, size: number, outer: number) =>
+    Array.isArray(p[key]) ? length(p[key][i], outer, size, size) : size;
+  return {
+    w: Math.max(at("min_size", 0, 0, parent.w), Math.min(box.w, at("max_size", 0, box.w, parent.w))),
+    h: Math.max(at("min_size", 1, 0, parent.h), Math.min(box.h, at("max_size", 1, box.h, parent.h)))
+  };
+}
+
 function measure(c: Control, parent: Box): Box {
+  return bounded(c.props, natural(c, parent), parent);
+}
+
+function natural(c: Control, parent: Box): Box {
   const size = c.props["size"] ?? ["100%", "100%"];
   const [rw, rh] = Array.isArray(size) ? size : [size, size];
   if (c.props["type"] === "label") {
-    const text = String(c.props["text"] ?? "");
-    return { w: length(rw, parent.w, 0, Math.min(parent.w || 999, text.length * 6)), h: length(rh, parent.h, 0, 10) };
+    const own = measureText(c.props, parent.w);
+    const w = length(rw, parent.w, own.w, own.w);
+    const h = measureText(c.props, w).h;
+    return { w, h: length(rh, parent.h, h, h) };
   }
   const guess = { w: length(rw, parent.w, 0, parent.w), h: length(rh, parent.h, 0, parent.h) };
   const kids = c.children.map(k => measure(k, guess));
@@ -54,7 +71,11 @@ const Clock = createContext<number | null>(null);
 /** Properties with the running animations applied. */
 function live(control: Control, time: number | null): Json {
   if (time === null) return control.props;
-  return control.anims.reduce((props, chain) => ({ ...props, ...sample(chain, time) }), control.props);
+  return control.anims.reduce((props, chain) => {
+    const now = sample(chain, time);
+    if (now["clip"] !== undefined) now["clip_ratio"] = now["clip"];
+    return { ...props, ...now };
+  }, control.props);
 }
 
 const animated = (c: Control): boolean => c.anims.length > 0 || c.children.some(animated);
@@ -69,7 +90,34 @@ const ANCHOR = (a: string): [number, number] => [
   a.startsWith("top") ? 0 : a.startsWith("bottom") ? 1 : 0.5
 ];
 
-function Texture({ path, box, slice, uv, uvSize }: { path: string; box: Box; slice: any; uv?: number[]; uvSize?: number[] }) {
+/** clip_ratio is the hidden share; clip_direction names the side that stays. */
+function clipPath(p: Json): string | undefined {
+  const r = Number(p["clip_ratio"] ?? 0) * 100;
+  if (!(r > 0)) return undefined;
+  const side = String(p["clip_direction"] ?? "left");
+  if (side === "right") return `inset(0 0 0 ${r}%)`;
+  if (side === "up") return `inset(0 0 ${r}% 0)`;
+  if (side === "down") return `inset(${r}% 0 0 0)`;
+  if (side === "center") return `inset(0 ${r / 2}%)`;
+  return `inset(0 ${r}% 0 0)`;
+}
+
+/** Multiplies the drawn pixels by a colour, keeping their transparency. */
+function applyTint(canvas: HTMLCanvasElement, tint: string) {
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  copy.getContext("2d")!.drawImage(canvas, 0, 0);
+  const ctx = canvas.getContext("2d")!;
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = tint;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(copy, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function Texture({ path, box, slice, uv, uvSize, tint, tiled, clip, gray }: { path: string; box: Box; slice: any; uv?: number[]; uvSize?: number[]; tint?: string; tiled?: boolean; clip?: string; gray?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const repaint = useRepaint();
   useEffect(() => {
@@ -93,13 +141,25 @@ function Texture({ path, box, slice, uv, uvSize }: { path: string; box: Box; sli
       canvas.width = sliced ? w : img.naturalWidth;
       canvas.height = sliced ? h : img.naturalHeight;
       ctx.imageSmoothingEnabled = false;
+      const done = () => { if (tint && tint !== "rgb(255,255,255)") applyTint(canvas, tint); };
+      if (!sliced && tiled) {
+        canvas.width = w;
+        canvas.height = h;
+        ctx.fillStyle = ctx.createPattern(img, "repeat")!;
+        ctx.fillRect(0, 0, w, h);
+        return done();
+      }
       if (!sliced && uvSize) {
         canvas.width = uvSize[0]!;
         canvas.height = uvSize[1]!;
         ctx.imageSmoothingEnabled = false;
-        return ctx.drawImage(img, uv?.[0] ?? 0, uv?.[1] ?? 0, uvSize[0]!, uvSize[1]!, 0, 0, uvSize[0]!, uvSize[1]!);
+        ctx.drawImage(img, uv?.[0] ?? 0, uv?.[1] ?? 0, uvSize[0]!, uvSize[1]!, 0, 0, uvSize[0]!, uvSize[1]!);
+        return done();
       }
-      if (!sliced) return ctx.drawImage(img, 0, 0);
+      if (!sliced) {
+        ctx.drawImage(img, 0, 0);
+        return done();
+      }
       const source = document.createElement("canvas");
       source.width = bw;
       source.height = bh;
@@ -108,13 +168,14 @@ function Texture({ path, box, slice, uv, uvSize }: { path: string; box: Box; sli
       sctx.drawImage(img, 0, 0, bw, bh);
       const pixels = sctx.getImageData(0, 0, bw, bh).data;
       ctx.putImageData(new ImageData(ninesliceResize({ nineslice_size: [l, t, r, b], base_size: [bw, bh] }, pixels, w, h), w, h), 0, 0);
+      done();
     };
     img.src = own?.url ?? `${VANILLA}${path}.png`;
     return () => {
       dead = true;
     };
-  }, [path, box.w, box.h, String(slice), String(uv), String(uvSize), repaint]);
-  return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated" }} />;
+  }, [path, box.w, box.h, String(slice), String(uv), String(uvSize), tint, tiled, repaint]);
+  return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated", clipPath: clip, filter: gray ? "grayscale(1)" : undefined }} />;
 }
 
 /** Which named children of a button or toggle are hidden in its current state. */
@@ -181,13 +242,19 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   return (
     <Scrolling.Provider value={inScroll || scrollView}>
     <div style={style} title={control.name} {...events}>
-      {p["type"] === "image" && typeof p["texture"] === "string" && <Texture path={p["texture"]} box={box} slice={p["nineslice_size"]} uv={p["uv"]} uvSize={p["uv_size"]} />}
+      {p["type"] === "image" && typeof p["texture"] === "string" && !p["texture"].startsWith("#") && <Texture path={p["texture"]} box={box} slice={p["nineslice_size"]} uv={p["uv"]} uvSize={p["uv_size"]}
+        tint={Array.isArray(p["color"]) ? color : undefined} tiled={Boolean(p["tiled"])} clip={clipPath(p)} gray={Boolean(p["grayscale"])} />}
       {p["type"] === "label" && (
         <div className="mc-font" style={{
-          color, fontSize: 10 * Number(p["font_scale_factor"] ?? 1), lineHeight: "10px", whiteSpace: "pre-wrap",
-          textAlign: p["text_alignment"] ?? "left", textShadow: p["shadow"] ? "1px 1px 0 #3f3f3f" : undefined,
-          fontFamily: p["font_type"] === "MinecraftTen" ? "MinecraftTen, Minecraft" : "Minecraft"
-        }}>{String(p["text"] ?? "")}</div>
+          color, fontSize: 10 * textScale(p), lineHeight: `${10 * textScale(p)}px`, whiteSpace: "pre-wrap",
+          textAlign: p["text_alignment"] ?? "left", textShadow: p["shadow"] ? `${textScale(p)}px ${textScale(p)}px 0 rgba(0,0,0,0.6)` : undefined,
+          fontFamily: fontFamily(p)
+        }}>{runs(String(p["text"] ?? "")).map((r, i) => (
+          <span key={i} style={{ color: r.color, fontWeight: r.bold ? "bold" : undefined, fontStyle: r.italic ? "italic" : undefined }}>{r.text}</span>
+        ))}</div>
+      )}
+      {p["type"] === "custom" && p["renderer"] && (
+        <div style={{ position: "absolute", inset: 0, outline: "1px dashed #aaa", color: "#ddd", fontSize: 6, overflow: "hidden" }}>{String(p["renderer"])}</div>
       )}
       {control.children.map((child, i) => {
         if (hidden.has(child.name)) return null;
@@ -226,6 +293,11 @@ export function PreviewPanel() {
   const [playing, setPlaying] = useState(false);
   const elapsed = useRef(0);
   const [run, setRun] = useState(0);
+  const [, setFontsReady] = useState(false);
+  useEffect(() => {
+    Promise.all([document.fonts.load("10px Minecraft"), document.fonts.load("10px MinecraftTen")])
+      .then(() => setFontsReady(true), () => undefined);
+  }, []);
 
   useEffect(() => {
     if (wanted && !vanilla) loadVanilla().then(setVanilla, e => { setError(e.message); setWanted(false); });
@@ -250,7 +322,14 @@ export function PreviewPanel() {
       }
       const ids = [...lib.keys()].filter(id => id.startsWith(`${ns}.`));
       const id = ids.includes(picked) ? picked : ids.find(i => i === `${ns}.${entryOf(file, project.getRoot().name)}`) ?? ids[0] ?? "";
-      return { ids, id, tree: resolve(lib, id, warnings), warnings: [...warnings], error: "" };
+      const tree = resolve(lib, id, warnings);
+      const translate = (c: Control) => {
+        const text = c.props["text"];
+        if (typeof text === "string" && c.props["localize"] !== false && lang.has(text)) c.props["text"] = lang.get(text);
+        c.children.forEach(translate);
+      };
+      if (tree) translate(tree);
+      return { ids, id, tree, warnings: [...warnings], error: "" };
     } catch (err) {
       return { ids: [], id: "", tree: null, warnings: [], error: String(err) };
     }

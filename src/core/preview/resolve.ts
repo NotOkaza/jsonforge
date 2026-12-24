@@ -3,7 +3,11 @@ export type Json = Record<string, any>;
 export type Library = Map<string, Json>; // "namespace.name" -> definition
 import type { Chain } from "./animate";
 
-export interface Control { name: string; props: Json; children: Control[]; anims: Chain[] }
+export interface Control {
+  name: string; props: Json; children: Control[]; anims: Chain[];
+  /** Values and "view" rules that read another control, settled after the tree exists. */
+  bag?: Json; rules?: Json[];
+}
 
 export function addFile(lib: Library, file: Json): void {
   const ns = file["namespace"];
@@ -116,7 +120,7 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
     return steps.length ? { steps, loopAt: -1 } : null;
   };
 
-  const build = (name: string, raw: Json, ns: string, inherited: Json, depth: number, data: Json = GLOBAL_SAMPLE, siblings = new Map<string, Json>()): Control | null => {
+  const build = (name: string, raw: Json, ns: string, inherited: Json, depth: number, data: Json = GLOBAL_SAMPLE): Control | null => {
     if (depth > 40 || budget-- <= 0) return null;
     const def = flatten(raw, ns, inherited, 0);
     const scope = def["__ns"] ?? ns;
@@ -134,16 +138,23 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
     }
     const bag: Json = { ...data };
     for (const [k, v] of Object.entries(def["property_bag"] ?? {})) bag[k] = evaluate(v, vars);
-    siblings.set(name, bag);
 
     // Data bindings take sample values; "view" bindings are computed here or from a sibling.
+    const rules: Json[] = [];
     for (const rule of (evaluate(def["bindings"], vars) ?? []) as Json[]) {
       const type = evaluate(rule["binding_type"], vars);
       if (type === "view") {
-        const from = rule["source_control_name"] ? siblings.get(String(evaluate(rule["source_control_name"], vars))) : bag;
-        if (!from) continue;
         const source = String(rule["source_property_name"] ?? "");
-        const value = evaluate(source, vars, from);
+        if (rule["source_control_name"]) {
+          rules.push({
+            from: String(evaluate(rule["source_control_name"], vars)),
+            sibling: Boolean(rule["resolve_sibling_scope"]),
+            source: String(evaluate(source, vars)),
+            target: String(rule["target_property_name"])
+          });
+          continue;
+        }
+        const value = evaluate(source, vars, bag);
         if (value !== undefined && value !== source) bag[String(rule["target_property_name"])] = value;
       } else {
         const source = String(evaluate(rule["binding_name"], vars) ?? "");
@@ -184,11 +195,10 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
       } else warnings.add("grid tanpa grid_dimensions statis tidak digambar");
     }
     const children: Control[] = [];
-    const near = new Map<string, Json>();
     for (const item of list) {
       for (const [key, body] of Object.entries(item)) {
         const [childName, base] = key.split("@");
-        const child = build(childName!, { ...(body as Json), __ns: scope, __base: base }, scope, vars, depth + 1, data, near);
+        const child = build(childName!, { ...(body as Json), __ns: scope, __base: base }, scope, vars, depth + 1, data);
         if (child) children.push(child);
       }
     }
@@ -203,7 +213,7 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
     }
     const anims: Chain[] = [];
     const refs: string[] = [...(Array.isArray(props["anims"]) ? props["anims"] : [])];
-    for (const key of ["alpha", "offset", "size", "color", "uv"]) {
+    for (const key of ["alpha", "offset", "size", "color", "uv", "clip_ratio"]) {
       if (typeof props[key] !== "string" || !props[key].startsWith("@")) continue;
       refs.push(props[key]);
       delete props[key]; // the animation supplies the value
@@ -212,9 +222,33 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
       const chain = typeof ref === "string" ? chainOf(ref, scope, vars) : null;
       if (chain) anims.push(chain);
     }
-    return { name, props, children, anims };
+    return { name, props, children, anims, bag, rules };
+  };
+
+  const find = (c: Control, name: string): Control | undefined => {
+    for (const child of c.children) {
+      const hit = child.name === name ? child : find(child, name);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+  const link = (c: Control, parent?: Control) => {
+    for (const rule of c.rules ?? []) {
+      const scopeOf = rule["sibling"] ? parent : c;
+      const source = scopeOf && find(scopeOf, rule["from"]);
+      if (!source) continue;
+      const value = evaluate(rule["source"], {}, source.bag);
+      if (value === undefined || value === rule["source"]) continue;
+      const target: string = rule["target"];
+      c.bag![target] = value;
+      if (target === "#visible") c.props["visible"] = value;
+      if (c.props["text"] === target) c.props["text"] = value;
+    }
+    c.children.forEach(child => link(child, c));
   };
 
   const def = lib.get(id);
-  return def ? build(id, def, def["__ns"], {}, 0) : null;
+  const tree = def ? build(id, def, def["__ns"], {}, 0) : null;
+  if (tree) link(tree);
+  return tree;
 }

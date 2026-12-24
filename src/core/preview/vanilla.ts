@@ -16,6 +16,9 @@ async function getJson(path: string): Promise<Json | null> {
 let cache: Promise<{ lib: Library; globals: Json }> | null = null;
 let loaded: Library | null = null;
 
+/** Vanilla English strings, filled by loadVanilla. */
+export const lang = new Map<string, string>();
+
 /** The vanilla library if it was already fetched; never starts a download. */
 export const peekVanilla = (): Library | null => loaded;
 
@@ -30,6 +33,15 @@ export function loadVanilla(): Promise<{ lib: Library; globals: Json }> {
     const paths: string[] = defs["ui_defs"];
     for (let i = 0; i < paths.length; i += 12) {
       (await Promise.all(paths.slice(i, i + 12).map(getJson))).forEach(f => f && addFile(lib, f));
+    }
+    try {
+      const res = await fetch(VANILLA + "texts/en_US.lang");
+      for (const line of res.ok ? (await res.text()).split("\n") : []) {
+        const at = line.indexOf("=");
+        if (at > 0) lang.set(line.slice(0, at), line.slice(at + 1).split("\t#")[0]!.trimEnd());
+      }
+    } catch {
+      // Keys are shown as written when the strings cannot be fetched.
     }
     loaded = lib;
     return { lib, globals: (await getJson("ui/_global_variables.json")) ?? {} };
