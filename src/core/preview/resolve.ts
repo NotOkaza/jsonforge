@@ -138,7 +138,7 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
     for (const rule of (evaluate(def["bindings"], vars) ?? []) as Json[]) {
       if (rule["binding_type"] !== "view" || rule["source_control_name"]) continue;
       const source = String(rule["source_property_name"] ?? "");
-      const value = evaluate(evaluate(source, vars), vars, bag);
+      const value = evaluate(source, vars, bag);
       if (value !== undefined && value !== source) bag[String(rule["target_property_name"])] = value;
     }
 
