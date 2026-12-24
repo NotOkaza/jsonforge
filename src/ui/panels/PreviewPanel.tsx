@@ -58,6 +58,11 @@ function live(control: Control, time: number | null): Json {
 
 const animated = (c: Control): boolean => c.anims.length > 0 || c.children.some(animated);
 
+/** True inside a scroll_view, where the clipping view port should scroll. */
+const Scrolling = createContext(false);
+
+const clips = (c: Control): boolean => Boolean(c.props["clips_children"]) || c.children.some(clips);
+
 const ANCHOR = (a: string): [number, number] => [
   a.includes("left") ? 0 : a.includes("right") ? 1 : 0.5,
   a.startsWith("top") ? 0 : a.startsWith("bottom") ? 1 : 0.5
@@ -130,6 +135,7 @@ function stateHidden(p: Json, hover: boolean, pressed: boolean, checked: boolean
 
 function View({ control, box, x, y }: { control: Control; box: Box; x: number; y: number }) {
   const time = useContext(Clock);
+  const inScroll = useContext(Scrolling);
   const p = live(control, time);
   const [hover, setHover] = useState(false);
   const [pressed, setPressed] = useState(false);
@@ -151,6 +157,10 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
     overflow: p["clips_children"] ? "hidden" : "visible",
     cursor: clickable ? "pointer" : undefined, userSelect: "none", WebkitUserSelect: "none"
   };
+  // The view port scrolls; a scroll_view without one scrolls itself.
+  const scrollView = p["type"] === "scroll_view";
+  if (scrollView && !control.children.some(clips)) Object.assign(style, { overflowX: "hidden", overflowY: "auto" });
+  if (inScroll && p["clips_children"]) Object.assign(style, { overflow: undefined, overflowX: "hidden", overflowY: "auto" });
   const stack = p["type"] === "stack_panel";
   const vertical = p["orientation"] !== "horizontal";
   const kids = control.children.map(k => ({ ...k, props: live(k, time) }));
@@ -168,6 +178,7 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   let cursor = 0;
   const color = Array.isArray(p["color"]) ? `rgb(${p["color"].slice(0, 3).map((n: number) => n * 255).join(",")})` : "#fff";
   return (
+    <Scrolling.Provider value={inScroll || scrollView}>
     <div style={style} title={control.name} {...events}>
       {p["type"] === "image" && typeof p["texture"] === "string" && <Texture path={p["texture"]} box={box} slice={p["nineslice_size"]} uv={p["uv"]} uvSize={p["uv_size"]} />}
       {p["type"] === "label" && (
@@ -198,6 +209,7 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
         return <View key={i} control={child} box={size} x={cx} y={cy} />;
       })}
     </div>
+    </Scrolling.Provider>
   );
 }
 
