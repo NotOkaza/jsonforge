@@ -1,7 +1,8 @@
 import { Container } from "../di/Container";
 import { HistoryService } from "../services/HistoryService";
 import { ProjectService } from "../services/ProjectService";
-import { stripComments } from "./applyJson";
+import { applyJson, stripComments } from "./applyJson";
+import { JsonUiExporter } from "./JsonUiExporter";
 
 /** Root property holding hand written JSON the canvas cannot represent. */
 export const RAW_KEY = "__raw";
@@ -38,4 +39,28 @@ export function entryOf(data: Record<string, unknown>, preferred: string): strin
   if (names.includes(preferred)) return preferred;
   const used = JSON.stringify(data);
   return names.find(n => !used.includes(`.${n}"`) && !used.includes(`.${n}":`)) ?? names[0] ?? preferred;
+}
+
+/** Key order does not matter in JSON, so compare with sorted keys. */
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_k, v) =>
+    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v
+  );
+
+/**
+ * Keeps the canvas tree editable when it can express the text exactly;
+ * otherwise the text itself becomes the screen, so nothing is lost.
+ */
+export function applyEdited(text: string): void {
+  const data = JSON.parse(stripComments(text));
+  const project = Container.resolve<ProjectService>(ProjectService.NAME);
+  try {
+    applyJson(text);
+  } catch {
+    return setRaw(text);
+  }
+  const out = new JsonUiExporter().export(project.getMeta().namespace, project.getRoot()).json;
+  if (canonical(out) === canonical(data)) return;
+  Container.resolve<HistoryService>(HistoryService.NAME).undo();
+  setRaw(text);
 }

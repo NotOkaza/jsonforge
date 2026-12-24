@@ -8,8 +8,7 @@ import { useProjectStore } from "../../state/projectStore";
 import { attachEditorKit } from "../editorKit/kit";
 import "../editorKit/kit.css";
 import { useJsonDraft } from "../../state/jsonDraft";
-import { getRaw, setRaw } from "../../core/io/rawJson";
-import { applyJson } from "../../core/io/applyJson";
+import { applyEdited } from "../../core/io/rawJson";
 
 const SCHEMA_URL = "https://kalmemarq.github.io/Bugrock-JSON-UI-Schemas/ui.schema.json";
 
@@ -19,8 +18,13 @@ export function JsonPreviewPanel() {
 
   const [edited, setEdited] = useState(false);
   const [error, setError] = useState("");
-  const [wrap, setWrap] = useState(true);
-  const [fontSize, setFontSize] = useState(13);
+  const [wrap, setWrap] = useState(() => localStorage.getItem("jf-wrap") !== "off");
+  const [fontSize, setFontSize] = useState(() => Number(localStorage.getItem("jf-font")) || 13);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    localStorage.setItem("jf-wrap", wrap ? "on" : "off");
+    localStorage.setItem("jf-font", String(fontSize));
+  }, [wrap, fontSize]);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
 
   const exporter = useMemo(() => new JsonUiExporter(), []);
@@ -42,63 +46,35 @@ export function JsonPreviewPanel() {
   }, [version, exporter, edited]);
 
   const applyRef = useRef<() => void>(() => undefined);
-  const project = Container.resolve<ProjectService>(ProjectService.NAME);
-  const manual = project.hasProject() && getRaw(project.getRoot().properties) !== "";
-
   const apply = () => {
     const value = editorRef.current?.getValue() ?? text;
     try {
-      let note = "";
-      try {
-        applyJson(value);
-      } catch (err) {
-        // Not representable on the canvas: keep the file exactly as written.
-        setRaw(value);
-        note = `Disimpan sebagai JSON manual (${err instanceof Error ? err.message : String(err)}) Canvas tidak ikut berubah, lihat tab Preview.`;
-      }
+      applyEdited(value);
       useProjectStore.getState().refreshFromServices();
       setText(value);
-      setError(note);
+      setError("");
       setEdited(false);
       useJsonDraft.setState({ text: "" });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
-
-  const leaveManual = () => {
-    setRaw("");
-    useProjectStore.getState().refreshFromServices();
-    setError("");
-    setEdited(false);
-    useJsonDraft.setState({ text: "" });
-  };
-
   applyRef.current = apply;
 
-  const discard = () => {
-    const project = Container.resolve<ProjectService>(ProjectService.NAME);
-    const fresh = exporter.export(project.getMeta().namespace, project.getRoot()).text;
-    editorRef.current?.setValue(fresh);
-    setText(fresh);
-    setError("");
-    setEdited(false);
-      useJsonDraft.setState({ text: "" });
-  };
-
-  const copy = () => navigator.clipboard.writeText(text).catch(() => undefined);
-
   return (
-    <div className="jf-panel jf-json-preview">
+    <div className={"jf-panel jf-json-preview" + (full ? " jf-json-preview--full" : "")}>
       <div className="jf-json-preview__toolbar">
+        {full && (
+          <>
+            <button type="button" className="jf-btn jf-btn--ghost" aria-label="Tutup layar penuh" onClick={() => setFull(false)}>✕</button>
+            <span className="jf-json-preview__name">screen.json</span>
+          </>
+        )}
         <button type="button" className="jf-btn jf-btn--primary" disabled={!edited} onClick={apply}>Terapkan</button>
-        {manual && <button type="button" className="jf-btn jf-btn--ghost" onClick={leaveManual}>Buang manual</button>}
-        <button type="button" className="jf-btn jf-btn--ghost" disabled={!edited} onClick={discard}>Batal</button>
-        <button type="button" className="jf-btn jf-btn--ghost" onClick={() => editorRef.current?.getAction("editor.action.formatDocument")?.run()}>Format</button>
-        <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setWrap(!wrap)}>Wrap</button>
+        {!full && <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setFull(true)}>⛶ Penuh</button>}
+        <button type="button" className="jf-btn jf-btn--ghost" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>Wrap: {wrap ? "on" : "off"}</button>
         <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setFontSize(n => Math.max(10, n - 1))}>A-</button>
         <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setFontSize(n => Math.min(24, n + 1))}>A+</button>
-        <button type="button" className="jf-btn jf-btn--ghost" onClick={copy}>Copy</button>
       </div>
       {error && <div className="jf-json-preview__error" role="alert">{error}</div>}
       <div className="jf-json-preview__body">

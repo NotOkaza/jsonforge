@@ -1624,3 +1624,10 @@ input, select, textarea { font: inherit; color: inherit; }
 .jf-preview { display: flex; flex-direction: column; overflow: auto; }
 .jf-preview__stage { flex: 1; overflow: auto; padding: 8px; }
 .jf-canvas__manual { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; padding: 6px 8px; background: #5a3d00; color: #ffd98a; font-size: 12px; border-radius: 6px; }
+
+.jf-canvas--live { display: flex; flex-direction: column; }
+.jf-canvas--live > .jf-preview { flex: 1; min-height: 0; }
+.jf-json-preview--full { position: fixed; inset: 0; height: 100dvh; z-index: 10000; display: flex; flex-direction: column; background: #1e1e1e; }
+.jf-json-preview--full .jf-json-preview__toolbar { flex: none; align-items: center; background: #252526; border-bottom: 1px solid #333; padding: 6px 8px; padding-top: calc(6px + env(safe-area-inset-top)); }
+.jf-json-preview__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ddd; font-size: 13px; }
+.jf-canvas--live .jf-canvas__ratio { top: auto; bottom: 8px; }

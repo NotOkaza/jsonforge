@@ -25,6 +25,8 @@ import { ResolvedBox } from "../canvas/anchorMath";
 import { dragPointer } from "../canvas/dragPointer";
 import { usePinchZoom } from "../canvas/usePinchZoom";
 import { AlignMode, alignEntries } from "../canvas/alignment";
+import { PreviewPanel } from "./PreviewPanel";
+import { useJsonDraft } from "../../state/jsonDraft";
 import { HistoryService } from "../../core/services/HistoryService";
 
 /** Screen widths in UI units for a 216 unit tall screen. */
@@ -38,6 +40,7 @@ const SCREEN_WIDTHS: Array<[string, number]> = [
 
 export function CanvasPanel() {
   const version = useProjectStore(s => s.version);
+  const draft = useJsonDraft(s => s.text);
   const clearSelection = useProjectStore(s => s.clearSelection);
   const selection = useProjectStore(s => s.selection);
   const canUndo = useProjectStore(s => s.canUndo);
@@ -165,6 +168,37 @@ export function CanvasPanel() {
   const rootSize = (root.properties["size"] as [number, number]) ?? [1600, 900];
   const rootBox: ResolvedBox = { x: 0, y: 0, width: rootSize[0], height: rootSize[1] };
 
+  const ratio = (
+      <select
+        className="jf-canvas__ratio"
+        aria-label="Rasio layar"
+        value={SCREEN_WIDTHS.find(([, width]) => width === rootSize[0])?.[1] ?? ""}
+        onClick={e => e.stopPropagation()}
+        onPointerDown={e => e.stopPropagation()}
+        onChange={e => {
+          const next: [number, number] = [Number(e.target.value), rootSize[1]];
+          setPropertyLive(root.id, "size", next);
+          commitPropertyBatch([{ elementId: root.id, key: "size", prev: rootSize, next }], "Screen ratio");
+          requestAnimationFrame(fitToView);
+        }}
+      >
+        <option value="" disabled>Rasio</option>
+        {SCREEN_WIDTHS.map(([label, width]) => (
+          <option key={label} value={width}>{label}</option>
+        ))}
+      </select>
+  );
+
+  // Hand written or unapplied JSON: draw what the JSON says, not the old tree.
+  if (draft || typeof root.properties["__raw"] === "string") {
+    return (
+      <div className="jf-panel jf-canvas jf-canvas--live">
+        <PreviewPanel />
+        {ratio}
+      </div>
+    );
+  }
+
   return (
     <div
       className={"jf-panel jf-canvas" + (spaceDown ? " jf-canvas--pan" : "")}
@@ -224,27 +258,7 @@ export function CanvasPanel() {
           <SelectionOverlay rootBox={rootBox} />
         </div>
       </div>
-      {typeof root.properties["__raw"] === "string" && (
-        <div className="jf-canvas__manual">JSON manual aktif: perubahan di canvas tidak ikut di-export.</div>
-      )}
-      <select
-        className="jf-canvas__ratio"
-        aria-label="Rasio layar"
-        value={SCREEN_WIDTHS.find(([, width]) => width === rootSize[0])?.[1] ?? ""}
-        onClick={e => e.stopPropagation()}
-        onPointerDown={e => e.stopPropagation()}
-        onChange={e => {
-          const next: [number, number] = [Number(e.target.value), rootSize[1]];
-          setPropertyLive(root.id, "size", next);
-          commitPropertyBatch([{ elementId: root.id, key: "size", prev: rootSize, next }], "Screen ratio");
-          requestAnimationFrame(fitToView);
-        }}
-      >
-        <option value="" disabled>Rasio</option>
-        {SCREEN_WIDTHS.map(([label, width]) => (
-          <option key={label} value={width}>{label}</option>
-        ))}
-      </select>
+      {ratio}
       <CanvasToolbar
         onReset={fitToView}
         onIn={zoomIn}

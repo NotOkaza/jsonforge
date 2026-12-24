@@ -8,6 +8,7 @@ import { Control, Json, Library, addFile, resolve } from "../../core/preview/res
 import { VANILLA, loadVanilla, vanillaSlice } from "../../core/preview/vanilla";
 import { useProjectStore } from "../../state/projectStore";
 import { useJsonDraft } from "../../state/jsonDraft";
+import { entryOf } from "../../core/io/rawJson";
 import { findTexture } from "../canvas/textureDrop";
 import { createContext, useContext } from "react";
 import { sample } from "../../core/preview/animate";
@@ -248,7 +249,7 @@ export function PreviewPanel() {
         }
       }
       const ids = [...lib.keys()].filter(id => id.startsWith(`${ns}.`));
-      const id = ids.includes(picked) ? picked : ids[0] ?? "";
+      const id = ids.includes(picked) ? picked : ids.find(i => i === `${ns}.${entryOf(file, project.getRoot().name)}`) ?? ids[0] ?? "";
       return { ids, id, tree: resolve(lib, id, warnings), warnings: [...warnings], error: "" };
     } catch (err) {
       return { ids: [], id: "", tree: null, warnings: [], error: String(err) };
