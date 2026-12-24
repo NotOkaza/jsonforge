@@ -258,7 +258,8 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
     cursor: clickable ? "pointer" : undefined, userSelect: "none", WebkitUserSelect: "none"
   };
   // The view port scrolls; a scroll_view without one scrolls itself.
-  const scrollView = p["type"] === "scroll_view";
+  // Like the game, a scroll_view only scrolls when its parts are wired up.
+  const scrollView = p["type"] === "scroll_view" && Boolean(p["scroll_content"] && p["scroll_view_port"]);
   if (scrollView && !control.children.some(clips)) Object.assign(style, { overflowX: "hidden", overflowY: "auto" });
   if (inScroll && p["clips_children"]) Object.assign(style, { overflow: undefined, overflowX: "hidden", overflowY: "auto" });
   const stack = p["type"] === "stack_panel";
