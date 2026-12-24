@@ -3,6 +3,7 @@ import "./styles/global.css";
 import "./styles/mobile.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "./monacoSetup";
 import { App } from "./App";
 import { Container } from "./core/di/Container";
 import { ElementBootstrap } from "./core/element/ElementBootstrap";
