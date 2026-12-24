@@ -10,6 +10,8 @@ import { FORM_BUTTON_COLLECTION } from "./FormButtons";
 export type JsonUiNode = Record<string, unknown>;
 
 export interface ScreenRoute {
+  /** Element to open, when it is not named after the namespace. */
+  entry?: string;
   /** Screen name - what the script sends in `form.title(...)`. */
   flag: string;
   /** Namespace of the screen file. */
@@ -461,7 +463,7 @@ export function hudScreenTemplate(routes: ScreenRoute[]): string {
     array_name: "controls",
     operation: "insert_back",
     value: {
-      [`${route.namespace}_hud@${route.namespace}.${route.namespace}`]: {
+      [`${route.namespace}_hud@${route.namespace}.${route.entry ?? route.namespace}`]: {
         // The HUD stacks by layer; a high one keeps the overlay above the
         // hotbar and the vanilla widgets instead of behind them.
         layer: 100
@@ -497,7 +499,7 @@ export function hudScreenTemplate(routes: ScreenRoute[]): string {
  */
 export function serverFormTemplate(routes: ScreenRoute[]): string {
   const controls = routes.map(route => ({
-    [`${route.namespace}@${route.namespace}.${route.namespace}`]: {
+    [`${route.namespace}@${route.namespace}.${route.entry ?? route.namespace}`]: {
       layer: 10,
       bindings: [
         { binding_name: "#title_text" },

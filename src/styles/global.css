@@ -1623,3 +1623,4 @@ input, select, textarea { font: inherit; color: inherit; }
 .jf-json-preview__error { padding: 6px 8px; color: #ff8080; font-size: 12px; }
 .jf-preview { display: flex; flex-direction: column; overflow: auto; }
 .jf-preview__stage { flex: 1; overflow: auto; padding: 8px; }
+.jf-canvas__manual { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; padding: 6px 8px; background: #5a3d00; color: #ffd98a; font-size: 12px; border-radius: 6px; }

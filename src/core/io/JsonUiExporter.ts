@@ -2,6 +2,8 @@ import { ElementNode } from "../element/ElementNode";
 import { ElementRegistry } from "../element/ElementRegistry";
 import { Container } from "../di/Container";
 import { BindingService } from "../services/BindingService";
+import { stripComments } from "./applyJson";
+import { getRaw } from "./rawJson";
 
 export interface ExportResult {
   json: Record<string, unknown>;
@@ -10,6 +12,8 @@ export interface ExportResult {
 
 export class JsonUiExporter {
   public export(namespace: string, root: ElementNode): ExportResult {
+    const raw = getRaw(root.properties);
+    if (raw) return { json: JSON.parse(stripComments(raw)), text: raw };
     const out: Record<string, unknown> = { namespace };
     out[root.name] = this.exportNode(root, true);
     for (const child of this.collectControls(root)) {

@@ -50,7 +50,7 @@ const ANCHOR = (a: string): [number, number] => [
   a.startsWith("top") ? 0 : a.startsWith("bottom") ? 1 : 0.5
 ];
 
-function Texture({ path, box, slice }: { path: string; box: Box; slice: any }) {
+function Texture({ path, box, slice, uv, uvSize }: { path: string; box: Box; slice: any; uv?: number[]; uvSize?: number[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const repaint = useRepaint();
   useEffect(() => {
@@ -74,6 +74,12 @@ function Texture({ path, box, slice }: { path: string; box: Box; slice: any }) {
       canvas.width = sliced ? w : img.naturalWidth;
       canvas.height = sliced ? h : img.naturalHeight;
       ctx.imageSmoothingEnabled = false;
+      if (!sliced && uvSize) {
+        canvas.width = uvSize[0]!;
+        canvas.height = uvSize[1]!;
+        ctx.imageSmoothingEnabled = false;
+        return ctx.drawImage(img, uv?.[0] ?? 0, uv?.[1] ?? 0, uvSize[0]!, uvSize[1]!, 0, 0, uvSize[0]!, uvSize[1]!);
+      }
       if (!sliced) return ctx.drawImage(img, 0, 0);
       const source = document.createElement("canvas");
       source.width = bw;
@@ -88,7 +94,7 @@ function Texture({ path, box, slice }: { path: string; box: Box; slice: any }) {
     return () => {
       dead = true;
     };
-  }, [path, box.w, box.h, String(slice), repaint]);
+  }, [path, box.w, box.h, String(slice), String(uv), String(uvSize), repaint]);
   return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated" }} />;
 }
 
@@ -117,7 +123,7 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   const color = Array.isArray(p["color"]) ? `rgb(${p["color"].slice(0, 3).map((n: number) => n * 255).join(",")})` : "#fff";
   return (
     <div style={style} title={control.name}>
-      {p["type"] === "image" && typeof p["texture"] === "string" && <Texture path={p["texture"]} box={box} slice={p["nineslice_size"]} />}
+      {p["type"] === "image" && typeof p["texture"] === "string" && <Texture path={p["texture"]} box={box} slice={p["nineslice_size"]} uv={p["uv"]} uvSize={p["uv_size"]} />}
       {p["type"] === "label" && (
         <div className="mc-font" style={{
           color, fontSize: 10 * Number(p["font_scale_factor"] ?? 1), lineHeight: "10px", whiteSpace: "pre-wrap",
@@ -132,6 +138,11 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
         const [tx, ty] = ANCHOR(child.props["anchor_to"] ?? "center");
         let cx = box.w * fx - size.w * tx + length(offset[0], box.w, 0, 0);
         let cy = box.h * fy - size.h * ty + length(offset[1], box.h, 0, 0);
+        if (p["type"] === "grid") {
+          const columns = Number(p["grid_dimensions"]?.[0] ?? 1);
+          cx = (i % columns) * size.w;
+          cy = Math.floor(i / columns) * size.h;
+        }
         if (stack) {
           if (vertical) { cy = cursor; cursor += size.h; }
           else { cx = cursor; cursor += size.w; }

@@ -224,6 +224,9 @@ export function CanvasPanel() {
           <SelectionOverlay rootBox={rootBox} />
         </div>
       </div>
+      {typeof root.properties["__raw"] === "string" && (
+        <div className="jf-canvas__manual">JSON manual aktif: perubahan di canvas tidak ikut di-export.</div>
+      )}
       <select
         className="jf-canvas__ratio"
         aria-label="Rasio layar"

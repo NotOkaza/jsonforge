@@ -8,7 +8,11 @@ export function addFile(lib: Library, file: Json): void {
   for (const [key, def] of Object.entries(file)) {
     if (key === "namespace" || !def || typeof def !== "object") continue;
     const [name, base] = key.split("@");
-    lib.set(`${ns}.${name}`, { ...(def as Json), __ns: ns, __base: base });
+    const id = `${ns}.${name}`;
+    const old = lib.get(id);
+    // A file that only modifies a screen patches it instead of replacing it.
+    if (old && (def as Json)["modifications"]) lib.set(id, { ...old, __mods: (def as Json)["modifications"] });
+    else lib.set(id, { ...(def as Json), __ns: ns, __base: base });
   }
 }
 
@@ -108,9 +112,29 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
     if ("#visible" in bag) props["visible"] = bag["#visible"];
     if (props["ignored"] === true) return null;
     if (def["factory"] || props["type"] === "factory") warnings.add("isi factory berasal dari game, tidak digambar");
-    if (def["modifications"]) warnings.add("modifications belum digambar");
 
-    const list: Json[] = evaluate(def["controls"], vars) ?? [];
+    let list: Json[] = [...(evaluate(def["controls"], vars) ?? [])];
+    for (const mod of (def["__mods"] ?? def["modifications"] ?? []) as Json[]) {
+      if (mod["array_name"] !== "controls") continue;
+      const values: Json[] = mod["value"] === undefined ? [] : ([] as Json[]).concat(mod["value"]);
+      const at = list.findIndex(c => Object.keys(c)[0]?.split("@")[0] === mod["control_name"]);
+      const op = mod["operation"];
+      if (op === "insert_back") list.push(...values);
+      else if (op === "insert_front") list.unshift(...values);
+      else if (at < 0) warnings.add(`modifications: "${mod["control_name"]}" tidak ditemukan`);
+      else if (op === "insert_after") list.splice(at + 1, 0, ...values);
+      else if (op === "insert_before") list.splice(at, 0, ...values);
+      else if (op === "replace") list.splice(at, 1, ...values);
+      else if (op === "remove") list.splice(at, 1);
+    }
+    if (def["type"] === "grid") {
+      const dims = evaluate(def["grid_dimensions"], vars);
+      const template = evaluate(def["grid_item_template"], vars);
+      if (Array.isArray(dims) && typeof template === "string") {
+        const count = Math.min(200, Number(dims[0]) * Number(dims[1]));
+        list = Array.from({ length: count }, (_, i) => ({ [`sel${i}@${template}`]: {} }));
+      } else warnings.add("grid tanpa grid_dimensions statis tidak digambar");
+    }
     const children: Control[] = [];
     for (const item of list) {
       for (const [key, body] of Object.entries(item)) {

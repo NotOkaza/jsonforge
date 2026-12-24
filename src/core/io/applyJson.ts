@@ -62,6 +62,7 @@ export function applyJson(text: string): void {
     if (!typeId) throw new Error(`Tipe "${type}" belum didukung (${name}).`);
 
     const properties: Record<string, PropertyValue> = { ...(old?.properties ?? {}) };
+    delete properties["__raw"];
     for (const key of Object.keys(oldOut ?? {})) {
       if (!STRUCTURAL.has(key) && !(key in def)) delete properties[key];
     }

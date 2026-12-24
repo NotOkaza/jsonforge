@@ -8,6 +8,7 @@ import { useProjectStore } from "../../state/projectStore";
 import { attachEditorKit } from "../editorKit/kit";
 import "../editorKit/kit.css";
 import { useJsonDraft } from "../../state/jsonDraft";
+import { getRaw, setRaw } from "../../core/io/rawJson";
 import { applyJson } from "../../core/io/applyJson";
 
 const SCHEMA_URL = "https://kalmemarq.github.io/Bugrock-JSON-UI-Schemas/ui.schema.json";
@@ -41,16 +42,36 @@ export function JsonPreviewPanel() {
   }, [version, exporter, edited]);
 
   const applyRef = useRef<() => void>(() => undefined);
+  const project = Container.resolve<ProjectService>(ProjectService.NAME);
+  const manual = project.hasProject() && getRaw(project.getRoot().properties) !== "";
+
   const apply = () => {
+    const value = editorRef.current?.getValue() ?? text;
     try {
-      applyJson(editorRef.current?.getValue() ?? text);
+      let note = "";
+      try {
+        applyJson(value);
+      } catch (err) {
+        // Not representable on the canvas: keep the file exactly as written.
+        setRaw(value);
+        note = `Disimpan sebagai JSON manual (${err instanceof Error ? err.message : String(err)}) Canvas tidak ikut berubah, lihat tab Preview.`;
+      }
       useProjectStore.getState().refreshFromServices();
-      setError("");
+      setText(value);
+      setError(note);
       setEdited(false);
       useJsonDraft.setState({ text: "" });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const leaveManual = () => {
+    setRaw("");
+    useProjectStore.getState().refreshFromServices();
+    setError("");
+    setEdited(false);
+    useJsonDraft.setState({ text: "" });
   };
 
   applyRef.current = apply;
@@ -71,6 +92,7 @@ export function JsonPreviewPanel() {
     <div className="jf-panel jf-json-preview">
       <div className="jf-json-preview__toolbar">
         <button type="button" className="jf-btn jf-btn--primary" disabled={!edited} onClick={apply}>Terapkan</button>
+        {manual && <button type="button" className="jf-btn jf-btn--ghost" onClick={leaveManual}>Buang manual</button>}
         <button type="button" className="jf-btn jf-btn--ghost" disabled={!edited} onClick={discard}>Batal</button>
         <button type="button" className="jf-btn jf-btn--ghost" onClick={() => editorRef.current?.getAction("editor.action.formatDocument")?.run()}>Format</button>
         <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setWrap(!wrap)}>Wrap</button>

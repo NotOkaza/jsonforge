@@ -1,3 +1,5 @@
+import { stripComments } from "../io/applyJson";
+import { entryOf, getRaw } from "../io/rawJson";
 import { findTexture } from "../../ui/canvas/textureDrop";
 /**
  * Builds the .mcaddon out of the editor screens.
@@ -80,7 +82,22 @@ export class AddonPackBuilder {
     const uiDefs: string[] = [];
 
     for (const screen of options.screens) {
-      const namespace = screen.namespace || toNamespace(screen.name);
+      let namespace = screen.namespace || toNamespace(screen.name);
+      const raw = getRaw(screen.root.properties);
+      if (raw && !scoreboard) {
+        const data = JSON.parse(stripComments(raw)) as Record<string, unknown>;
+        namespace = String(data["namespace"]);
+        const entry = entryOf(data, namespace);
+        // Copy library textures the file points at and use their pack path.
+        const text = raw.replace(/("(?:default_|hover_|pressed_)?texture"\s*:\s*)"([^"$]+)"/g,
+          (_m, key: string, name: string) => `${key}${JSON.stringify(collector.resolve(name))}`);
+        const path = `ui/${packNamespace}/${namespace}.json`;
+        zip.file(`${rpDir}${path}`, text);
+        uiDefs.push(path);
+        routes.push({ flag: sanitizeFlag(screen.name), namespace, entry });
+        warnings.push(`Screen "${screen.name}" memakai JSON manual, elemen pembuka: ${namespace}.${entry}.`);
+        continue;
+      }
       if (screen.root.children.length === 0) {
         warnings.push(`Screen "${screen.name}" is empty - it will open blank.`);
       }
