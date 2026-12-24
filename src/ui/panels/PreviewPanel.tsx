@@ -178,7 +178,10 @@ export function PreviewPanel() {
     }
   }, [version, draft, vanilla, picked]);
 
-  const screen = { w: 384, h: 216 };
+  // Same screen as the canvas, so the ratio picker applies here too.
+  const project = Container.resolve<ProjectService>(ProjectService.NAME);
+  const [sw, sh] = (project.hasProject() && (project.getRoot().properties["size"] as [number, number])) || [384, 216];
+  const screen = { w: sw, h: sh };
   return (
     <div className="jf-panel jf-preview">
       <div className="jf-json-preview__toolbar">
