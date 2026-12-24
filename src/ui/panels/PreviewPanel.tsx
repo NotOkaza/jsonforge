@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Container } from "../../core/di/Container";
 import { ProjectService } from "../../core/services/ProjectService";
 import { TextureService } from "../../core/services/TextureService";
@@ -111,14 +111,45 @@ function Texture({ path, box, slice, uv, uvSize }: { path: string; box: Box; sli
   return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated" }} />;
 }
 
+/** Which named children of a button or toggle are hidden in its current state. */
+function stateHidden(p: Json, hover: boolean, pressed: boolean, checked: boolean): Set<string> {
+  const toggle = p["type"] === "toggle";
+  if (!toggle && p["type"] !== "button") return new Set();
+  const keys = toggle
+    ? ["unchecked_control", "checked_control", "unchecked_hover_control", "checked_hover_control",
+       "unchecked_locked_control", "checked_locked_control", "unchecked_locked_hover_control", "checked_locked_hover_control"]
+    : ["default_control", "hover_control", "pressed_control", "locked_control"];
+  const side = checked ? "checked" : "unchecked";
+  const locked = p["enabled"] === false;
+  const wanted = toggle
+    ? [locked && p[`${side}_locked_control`], (hover || pressed) && p[`${side}_hover_control`], p[`${side}_control`]]
+    : [locked && p["locked_control"], pressed && p["pressed_control"], (hover || pressed) && p["hover_control"], p["default_control"]];
+  const shown = wanted.find(Boolean);
+  return new Set(keys.map(k => String(p[k] ?? "")).filter(name => name && name !== shown));
+}
+
 function View({ control, box, x, y }: { control: Control; box: Box; x: number; y: number }) {
   const time = useContext(Clock);
   const p = live(control, time);
+  const [hover, setHover] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const [checked, setChecked] = useState(Boolean(control.props["toggle_default_state"]));
+  const clickable = p["type"] === "button" || p["type"] === "toggle";
+  const hidden = stateHidden(p, hover, pressed, checked);
+  const events = clickable && p["enabled"] !== false ? {
+    onPointerEnter: (e: ReactPointerEvent) => { if (e.pointerType === "mouse") setHover(true); },
+    onPointerLeave: () => { setHover(false); setPressed(false); },
+    onPointerDown: () => setPressed(true),
+    onPointerUp: () => setPressed(false),
+    onPointerCancel: () => setPressed(false),
+    onClick: () => { if (p["type"] === "toggle") setChecked(v => !v); }
+  } : {};
   if (p["visible"] === false) return null;
   const style: CSSProperties = {
     position: "absolute", left: x, top: y, width: box.w, height: box.h,
     zIndex: Number(p["layer"] ?? 0), opacity: Number(p["alpha"] ?? 1),
-    overflow: p["clips_children"] ? "hidden" : "visible"
+    overflow: p["clips_children"] ? "hidden" : "visible",
+    cursor: clickable ? "pointer" : undefined, userSelect: "none", WebkitUserSelect: "none"
   };
   const stack = p["type"] === "stack_panel";
   const vertical = p["orientation"] !== "horizontal";
@@ -137,7 +168,7 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   let cursor = 0;
   const color = Array.isArray(p["color"]) ? `rgb(${p["color"].slice(0, 3).map((n: number) => n * 255).join(",")})` : "#fff";
   return (
-    <div style={style} title={control.name}>
+    <div style={style} title={control.name} {...events}>
       {p["type"] === "image" && typeof p["texture"] === "string" && <Texture path={p["texture"]} box={box} slice={p["nineslice_size"]} uv={p["uv"]} uvSize={p["uv_size"]} />}
       {p["type"] === "label" && (
         <div className="mc-font" style={{
@@ -147,6 +178,7 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
         }}>{String(p["text"] ?? "")}</div>
       )}
       {control.children.map((child, i) => {
+        if (hidden.has(child.name)) return null;
         const size = sizes[i]!;
         const moved = kids[i]!.props;
         const offset = Array.isArray(moved["offset"]) ? moved["offset"] : [0, 0];
