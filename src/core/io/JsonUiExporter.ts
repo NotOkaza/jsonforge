@@ -60,7 +60,7 @@ export class JsonUiExporter {
   private normalizeProperties(input: Record<string, unknown>): Record<string, unknown> {
     const out: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(input)) {
-      if (value === undefined || value === null) continue;
+      if (key.startsWith("__") || value === undefined || value === null) continue;
       if (Array.isArray(value) && value.length === 0) continue;
       if (typeof value === "string" && value === "") continue;
       out[key] = value;

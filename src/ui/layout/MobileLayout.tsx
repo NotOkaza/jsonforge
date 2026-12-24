@@ -2,6 +2,7 @@ import { ReactNode, useState } from "react";
 import { DockId } from "./DockLayout";
 
 const TABS: Array<{ id: DockId; label: string }> = [
+  { id: "manager", label: "Manager" },
   { id: "canvas", label: "Canvas" },
   { id: "toolbox", label: "Tambah" },
   { id: "hierarchy", label: "Pohon" },

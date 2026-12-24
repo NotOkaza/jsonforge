@@ -54,6 +54,7 @@ const canonical = (value: unknown): string =>
 export function applyEdited(text: string): void {
   const data = JSON.parse(stripComments(text));
   const project = Container.resolve<ProjectService>(ProjectService.NAME);
+  if ((project.getRoot().properties as Record<string, unknown>)["__active"]) return setRaw(text);
   try {
     applyJson(text);
   } catch {

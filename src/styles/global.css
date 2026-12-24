@@ -1631,3 +1631,15 @@ input, select, textarea { font: inherit; color: inherit; }
 .jf-json-preview--full .jf-json-preview__toolbar { flex: none; align-items: center; background: #252526; border-bottom: 1px solid #333; padding: 6px 8px; padding-top: calc(6px + env(safe-area-inset-top)); }
 .jf-json-preview__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ddd; font-size: 13px; }
 .jf-canvas--live .jf-canvas__ratio { top: auto; bottom: 8px; }
+.jf-jsondoc { display: flex; flex-direction: column; overflow: auto; }
+.jf-jsondoc__bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; }
+.jf-jsondoc__list { flex: 1; overflow: auto; }
+.jf-jsondoc__row { display: flex; justify-content: space-between; gap: 8px; width: 100%; min-height: 36px; align-items: center; padding: 4px 8px; text-align: left; background: none; border: 0; color: inherit; }
+.jf-jsondoc__row small { opacity: 0.6; }
+.jf-jsondoc__row--on { background: rgba(90,140,255,0.25); }
+.jf-jsondoc__file { display: flex; gap: 4px; align-items: center; padding-right: 6px; }
+.jf-jsondoc__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; }
+.jf-jsondoc__prop { display: flex; gap: 6px; align-items: center; padding: 4px 8px; }
+.jf-jsondoc__prop > span { width: 34%; flex: none; overflow-wrap: anywhere; font-size: 12px; }
+.jf-jsondoc__prop > textarea, .jf-jsondoc__prop > input { flex: 1; min-width: 0; resize: vertical; font-family: monospace; }
+.jf-preview--edit .jf-preview__stage { touch-action: none; }

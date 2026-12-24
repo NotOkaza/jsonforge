@@ -95,6 +95,14 @@ export class AddonPackBuilder {
         zip.file(`${rpDir}${path}`, text);
         uiDefs.push(path);
         routes.push({ flag: sanitizeFlag(screen.name), namespace, entry });
+        const extra = (screen.root.properties as Record<string, unknown>)["__files"] as Record<string, string> | undefined;
+        for (const [file, body] of Object.entries(extra ?? {})) {
+          if (file.endsWith("/")) continue;
+          let target = `ui/${packNamespace}/${file.replace(/^ui\//, "")}`;
+          if (zip.file(`${rpDir}${target}`)) target = target.replace(/\.json$/, "_extra.json");
+          zip.file(`${rpDir}${target}`, body);
+          uiDefs.push(target);
+        }
         warnings.push(`Screen "${screen.name}" memakai JSON manual, elemen pembuka: ${namespace}.${entry}.`);
         continue;
       }

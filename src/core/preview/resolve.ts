@@ -7,6 +7,8 @@ export interface Control {
   name: string; props: Json; children: Control[]; anims: Chain[];
   /** Values and "view" rules that read another control, settled after the tree exists. */
   bag?: Json; rules?: Json[];
+  /** Where the definition sits in the edited file. */
+  path?: Array<string | number>;
 }
 
 export function addFile(lib: Library, file: Json): void {
@@ -222,7 +224,7 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
       const chain = typeof ref === "string" ? chainOf(ref, scope, vars) : null;
       if (chain) anims.push(chain);
     }
-    return { name, props, children, anims, bag, rules };
+    return { name, props, children, anims, bag, rules, path: def["__path"] };
   };
 
   const find = (c: Control, name: string): Control | undefined => {

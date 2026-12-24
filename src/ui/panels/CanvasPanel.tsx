@@ -193,7 +193,7 @@ export function CanvasPanel() {
   if (draft || typeof root.properties["__raw"] === "string") {
     return (
       <div className="jf-panel jf-canvas jf-canvas--live">
-        <PreviewPanel />
+        <PreviewPanel editable />
         {ratio}
       </div>
     );

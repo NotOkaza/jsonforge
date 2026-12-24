@@ -10,6 +10,8 @@ import { PropertiesPanel } from "./ui/panels/PropertiesPanel";
 import { TexturesPanel } from "./ui/panels/TexturesPanel";
 import { BindingsPanel } from "./ui/panels/BindingsPanel";
 import { PreviewPanel } from "./ui/panels/PreviewPanel";
+import { ManagerPanel } from "./ui/panels/ManagerPanel";
+import { JsonAware } from "./ui/panels/JsonPanels";
 import { NewProjectModal } from "./ui/modals/NewProjectModal";
 import { SettingsModal } from "./ui/modals/SettingsModal";
 import { AboutModal } from "./ui/modals/AboutModal";
@@ -43,8 +45,8 @@ const DEFAULT_LAYOUT: DockNode = {
   first: {
     direction: "column",
     first: "toolbox",
-    second: "hierarchy",
-    splitPercentage: 38
+    second: { direction: "column", first: "hierarchy", second: "manager", splitPercentage: 60 },
+    splitPercentage: 30
   },
   second: {
     direction: "row",
@@ -249,18 +251,19 @@ export function App() {
 
   const panels = useMemo(
     () => ({
-      toolbox: { title: "Toolbox", content: <ToolboxPanel /> },
-      hierarchy: { title: "Hierarchy", content: <HierarchyPanel /> },
+      toolbox: { title: "Toolbox", content: <JsonAware view="add"><ToolboxPanel /></JsonAware> },
+      hierarchy: { title: "Hierarchy", content: <JsonAware view="tree"><HierarchyPanel /></JsonAware> },
       canvas: { title: "Canvas", content: <CanvasPanel /> },
-      properties: { title: "Properties", content: <PropertiesPanel /> },
+      properties: { title: "Properties", content: <JsonAware view="props"><PropertiesPanel /></JsonAware> },
       textures: { title: "Textures", content: <TexturesPanel /> },
-      bindings: { title: "Bindings", content: <BindingsPanel /> },
+      bindings: { title: "Bindings", content: <JsonAware view="bindings"><BindingsPanel /></JsonAware> },
       json: { title: "JSON UI", content: (
         <Suspense fallback={<div className="jf-panel__hint">Memuat editor...</div>}>
           <JsonPreviewPanel />
         </Suspense>
       ) },
-      preview: { title: "Preview", content: <PreviewPanel /> }
+      preview: { title: "Preview", content: <PreviewPanel /> },
+      manager: { title: "Manager", content: <ManagerPanel /> }
     }),
     []
   );

@@ -9,6 +9,9 @@ import { VANILLA, lang, loadVanilla, vanillaSlice } from "../../core/preview/van
 import { fontFamily, measureText, runs, textScale } from "../../core/preview/text";
 import { useProjectStore } from "../../state/projectStore";
 import { useJsonDraft } from "../../state/jsonDraft";
+import { useJsonSelection } from "../../state/jsonSelection";
+import { annotate, at, shift } from "../../core/json/doc";
+import { editDoc, otherFiles } from "../../core/json/workspace";
 import { entryOf } from "../../core/io/rawJson";
 import { findTexture } from "../canvas/textureDrop";
 import { createContext, useContext } from "react";
@@ -67,6 +70,9 @@ function natural(c: Control, parent: Box): Box {
 
 /** null = never played: draw the static values. */
 const Clock = createContext<number | null>(null);
+
+/** Set on the canvas: tapping selects, dragging moves. */
+const Editing = createContext<{ scale: number } | null>(null);
 
 /** Properties with the running animations applied. */
 function live(control: Control, time: number | null): Json {
@@ -198,6 +204,12 @@ function stateHidden(p: Json, hover: boolean, pressed: boolean, checked: boolean
 function View({ control, box, x, y }: { control: Control; box: Box; x: number; y: number }) {
   const time = useContext(Clock);
   const inScroll = useContext(Scrolling);
+  const editing = useContext(Editing);
+  const selected = useJsonSelection(s => s.path);
+  const [drag, setDrag] = useState<[number, number] | null>(null);
+  const start = useRef<[number, number] | null>(null);
+  const path = control.path;
+  const isSelected = Boolean(editing && path && selected && selected.join("/") === path.join("/"));
   const p = live(control, time);
   const [hover, setHover] = useState(false);
   const [pressed, setPressed] = useState(false);
@@ -213,6 +225,31 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
     onClick: () => { if (p["type"] === "toggle") setChecked(v => !v); }
   } : {};
   if (p["visible"] === false) return null;
+  const move = editing && path ? {
+    onPointerDown: (e: ReactPointerEvent) => {
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      start.current = [e.clientX, e.clientY];
+      useJsonSelection.setState({ path });
+    },
+    onPointerMove: (e: ReactPointerEvent) => {
+      if (!start.current) return;
+      const next: [number, number] = [(e.clientX - start.current[0]) / editing.scale, (e.clientY - start.current[1]) / editing.scale];
+      // A few pixels of wobble is a tap, not a drag.
+      if (drag || Math.hypot(...next) > 3) setDrag(next);
+    },
+    onPointerCancel: () => { start.current = null; setDrag(null); },
+    onPointerUp: () => {
+      start.current = null;
+      if (!drag) return;
+      setDrag(null);
+      editDoc(d => {
+        const body = at(d, path);
+        if (!body || (body.offset !== undefined && !Array.isArray(body.offset))) return;
+        body.offset = [shift(body.offset?.[0], drag[0]), shift(body.offset?.[1], drag[1])];
+      });
+    }
+  } : null;
   const style: CSSProperties = {
     position: "absolute", left: x, top: y, width: box.w, height: box.h,
     zIndex: Number(p["layer"] ?? 0), opacity: Number(p["alpha"] ?? 1),
@@ -241,7 +278,7 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   const color = Array.isArray(p["color"]) ? `rgb(${p["color"].slice(0, 3).map((n: number) => n * 255).join(",")})` : "#fff";
   return (
     <Scrolling.Provider value={inScroll || scrollView}>
-    <div style={style} title={control.name} {...events}>
+    <div style={{ ...style, ...(drag ? { transform: `translate(${drag[0]}px, ${drag[1]}px)` } : {}), ...(isSelected ? { outline: "1px solid #5a8cff" } : {}) }} title={control.name} {...(move ?? events)}>
       {p["type"] === "image" && typeof p["texture"] === "string" && !p["texture"].startsWith("#") && <Texture path={p["texture"]} box={box} slice={p["nineslice_size"]} uv={p["uv"]} uvSize={p["uv_size"]}
         tint={Array.isArray(p["color"]) ? color : undefined} tiled={Boolean(p["tiled"])} clip={clipPath(p)} gray={Boolean(p["grayscale"])} />}
       {p["type"] === "label" && (
@@ -281,9 +318,10 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   );
 }
 
-export function PreviewPanel() {
+export function PreviewPanel({ editable = false }: { editable?: boolean }) {
   const version = useProjectStore(s => s.version);
   const draft = useJsonDraft(s => s.text);
+  const stamp = useJsonDraft(s => s.stamp);
   const [vanilla, setVanilla] = useState<{ lib: Library; globals: Json } | null>(null);
   const [wanted, setWanted] = useState(false);
   const [error, setError] = useState("");
@@ -312,7 +350,11 @@ export function PreviewPanel() {
       const file = JSON.parse(stripComments(text)) as Json;
       const ns = String(file["namespace"]);
       const lib: Library = new Map(vanilla?.lib);
-      addFile(lib, file);
+      // Other files of the project can be inherited from.
+      for (const [, other] of otherFiles()) {
+        try { addFile(lib, JSON.parse(stripComments(other))); } catch { /* an unfinished file is skipped */ }
+      }
+      addFile(lib, editable ? annotate(file) : file);
       // Global variables act as defaults for every control.
       for (const [id, def] of lib) {
         if (id.startsWith(`${ns}.`) && vanilla) {
@@ -333,7 +375,7 @@ export function PreviewPanel() {
     } catch (err) {
       return { ids: [], id: "", tree: null, warnings: [], error: String(err) };
     }
-  }, [version, draft, vanilla, picked]);
+  }, [version, draft, stamp, vanilla, picked, editable]);
 
   const moving = Boolean(result?.tree && animated(result.tree));
   // A different control or a restart begins from zero again.
@@ -365,7 +407,7 @@ export function PreviewPanel() {
   const [sw, sh] = (project.hasProject() && (project.getRoot().properties["size"] as [number, number])) || [384, 216];
   const screen = { w: sw, h: sh };
   return (
-    <div className="jf-panel jf-preview">
+    <div className={"jf-panel jf-preview" + (editable ? " jf-preview--edit" : "")}>
       <div className="jf-json-preview__toolbar">
         <select className="jf-input" value={result?.id ?? ""} onChange={e => setPicked(e.target.value)}>
           {result?.ids.map(id => <option key={id}>{id}</option>)}
@@ -386,12 +428,14 @@ export function PreviewPanel() {
       <div className="jf-preview__stage">
         <div style={{ position: "relative", width: screen.w * scale, height: screen.h * scale }}>
           <div style={{ position: "relative", width: screen.w, height: screen.h, transform: `scale(${scale})`, transformOrigin: "0 0", background: "#3a3d42" }}>
+            <Editing.Provider value={editable ? { scale } : null}>
             <Clock.Provider value={time}>
             {result?.tree && (() => {
               const size = measure(result.tree, screen);
               return <View control={result.tree} box={size} x={(screen.w - size.w) / 2} y={(screen.h - size.h) / 2} />;
             })()}
             </Clock.Provider>
+            </Editing.Provider>
           </div>
         </div>
       </div>

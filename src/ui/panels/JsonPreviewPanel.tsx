@@ -8,7 +8,8 @@ import { useProjectStore } from "../../state/projectStore";
 import { attachEditorKit } from "../editorKit/kit";
 import "../editorKit/kit.css";
 import { useJsonDraft } from "../../state/jsonDraft";
-import { applyEdited } from "../../core/io/rawJson";
+import { applyEdited, getRaw } from "../../core/io/rawJson";
+import { readWorkspace } from "../../core/json/workspace";
 
 const SCHEMA_URL = "https://kalmemarq.github.io/Bugrock-JSON-UI-Schemas/ui.schema.json";
 
@@ -28,6 +29,10 @@ export function JsonPreviewPanel() {
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
 
   const exporter = useMemo(() => new JsonUiExporter(), []);
+  const stamp = useJsonDraft(s => s.stamp);
+  const active = readWorkspace().active || "ui/screen.json";
+  // An edit from another panel or another file replaces whatever was being typed.
+  useEffect(() => { setEdited(false); setError(""); }, [stamp]);
 
   useEffect(() => {
     const project = Container.resolve<ProjectService>(ProjectService.NAME);
@@ -40,7 +45,7 @@ export function JsonPreviewPanel() {
     // Serializing the whole tree into Monaco on every version bump would run
     // once per frame while dragging; the preview can lag a moment behind.
     const timer = setTimeout(() => {
-      setText(exporter.export(project.getMeta().namespace, project.getRoot()).text);
+      setText(getRaw(project.getRoot().properties) || exporter.export(project.getMeta().namespace, project.getRoot()).text);
     }, 150);
     return () => clearTimeout(timer);
   }, [version, exporter, edited]);
@@ -67,7 +72,7 @@ export function JsonPreviewPanel() {
         {full && (
           <>
             <button type="button" className="jf-btn jf-btn--ghost" aria-label="Tutup layar penuh" onClick={() => setFull(false)}>✕</button>
-            <span className="jf-json-preview__name">screen.json</span>
+            <span className="jf-json-preview__name">{active}</span>
           </>
         )}
         <button type="button" className="jf-btn jf-btn--primary" disabled={!edited} onClick={apply}>Terapkan</button>
@@ -82,7 +87,7 @@ export function JsonPreviewPanel() {
         <Editor
           height="100%"
           language="json"
-          path="file:///ui/screen.json"
+          path={`file:///${active}`}
           theme="vs-dark"
           value={text}
           onChange={(value, event) => {
