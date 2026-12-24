@@ -97,7 +97,7 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
       if (evaluate(rule.requires, vars) !== true) continue;
       for (const [k, v] of Object.entries(rule)) if (k.startsWith("$")) vars[k.replace("|default", "")] = v;
     }
-    const bag: Json = evaluate(def["property_bag"] ?? {}, vars) ?? {};
+    const bag: Json = {};
     for (const [k, v] of Object.entries(def["property_bag"] ?? {})) bag[k] = evaluate(v, vars);
 
     const props: Json = {};
