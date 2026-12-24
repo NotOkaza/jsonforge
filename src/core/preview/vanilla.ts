@@ -14,6 +14,10 @@ async function getJson(path: string): Promise<Json | null> {
 }
 
 let cache: Promise<{ lib: Library; globals: Json }> | null = null;
+let loaded: Library | null = null;
+
+/** The vanilla library if it was already fetched; never starts a download. */
+export const peekVanilla = (): Library | null => loaded;
 
 export function loadVanilla(): Promise<{ lib: Library; globals: Json }> {
   cache ??= (async () => {
@@ -27,6 +31,7 @@ export function loadVanilla(): Promise<{ lib: Library; globals: Json }> {
     for (let i = 0; i < paths.length; i += 12) {
       (await Promise.all(paths.slice(i, i + 12).map(getJson))).forEach(f => f && addFile(lib, f));
     }
+    loaded = lib;
     return { lib, globals: (await getJson("ui/_global_variables.json")) ?? {} };
   })();
   return cache;

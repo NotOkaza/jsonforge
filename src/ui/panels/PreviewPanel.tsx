@@ -9,6 +9,8 @@ import { VANILLA, loadVanilla, vanillaSlice } from "../../core/preview/vanilla";
 import { useProjectStore } from "../../state/projectStore";
 import { useJsonDraft } from "../../state/jsonDraft";
 import { findTexture } from "../canvas/textureDrop";
+import { createContext, useContext } from "react";
+import { sample } from "../../core/preview/animate";
 import { useRepaint } from "../../hooks/useRepaint";
 import { ninesliceResize } from "../canvas/nineslice";
 
@@ -44,6 +46,15 @@ function measure(c: Control, parent: Box): Box {
     h: length(rh, parent.h, total("h", stack && vertical), parent.h)
   };
 }
+
+const Clock = createContext(0);
+
+/** Properties with the running animations applied. */
+function live(control: Control, time: number): Json {
+  return control.anims.reduce((props, chain) => ({ ...props, ...sample(chain, time) }), control.props);
+}
+
+const animated = (c: Control): boolean => c.anims.length > 0 || c.children.some(animated);
 
 const ANCHOR = (a: string): [number, number] => [
   a.includes("left") ? 0 : a.includes("right") ? 1 : 0.5,
@@ -99,7 +110,8 @@ function Texture({ path, box, slice, uv, uvSize }: { path: string; box: Box; sli
 }
 
 function View({ control, box, x, y }: { control: Control; box: Box; x: number; y: number }) {
-  const p = control.props;
+  const time = useContext(Clock);
+  const p = live(control, time);
   if (p["visible"] === false) return null;
   const style: CSSProperties = {
     position: "absolute", left: x, top: y, width: box.w, height: box.h,
@@ -108,7 +120,8 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   };
   const stack = p["type"] === "stack_panel";
   const vertical = p["orientation"] !== "horizontal";
-  const sizes = control.children.map(k => measure(k, box));
+  const kids = control.children.map(k => ({ ...k, props: live(k, time) }));
+  const sizes = kids.map(k => measure(k, box));
   if (stack) {
     // "fill" children share whatever the others leave.
     const axis = vertical ? "h" : "w";
@@ -133,7 +146,8 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
       )}
       {control.children.map((child, i) => {
         const size = sizes[i]!;
-        const offset = Array.isArray(child.props["offset"]) ? child.props["offset"] : [0, 0];
+        const moved = kids[i]!.props;
+        const offset = Array.isArray(moved["offset"]) ? moved["offset"] : [0, 0];
         const [fx, fy] = ANCHOR(child.props["anchor_from"] ?? "center");
         const [tx, ty] = ANCHOR(child.props["anchor_to"] ?? "center");
         let cx = box.w * fx - size.w * tx + length(offset[0], box.w, 0, 0);
@@ -161,6 +175,8 @@ export function PreviewPanel() {
   const [error, setError] = useState("");
   const [picked, setPicked] = useState("");
   const [scale, setScale] = useState(1);
+  const [time, setTime] = useState(0);
+  const [run, setRun] = useState(0);
 
   useEffect(() => {
     if (wanted && !vanilla) loadVanilla().then(setVanilla, e => { setError(e.message); setWanted(false); });
@@ -191,6 +207,25 @@ export function PreviewPanel() {
     }
   }, [version, draft, vanilla, picked]);
 
+  const moving = Boolean(result?.tree && animated(result.tree));
+  useEffect(() => {
+    setTime(0);
+    if (!moving) return;
+    let frame = 0;
+    const start = performance.now();
+    let last = 0;
+    const tick = (now: number) => {
+      // 30 fps is enough for a preview and easier on a phone.
+      if (now - last > 32) {
+        last = now;
+        setTime(Math.max(0, (now - start) / 1000));
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [moving, run, result?.id, draft, version]);
+
   // Same screen as the canvas, so the ratio picker applies here too.
   const project = Container.resolve<ProjectService>(ProjectService.NAME);
   const [sw, sh] = (project.hasProject() && (project.getRoot().properties["size"] as [number, number])) || [384, 216];
@@ -205,15 +240,18 @@ export function PreviewPanel() {
           {vanilla ? "Vanilla aktif" : wanted ? "Memuat..." : "Muat vanilla"}
         </button>
         <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setScale(s => (s >= 3 ? 0.5 : s + 0.5))}>{scale}x</button>
+        {moving && <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setRun(n => n + 1)}>Ulang anim</button>}
       </div>
       {(error || result?.error) && <div className="jf-json-preview__error">{error || result?.error}</div>}
       <div className="jf-preview__stage">
         <div style={{ position: "relative", width: screen.w * scale, height: screen.h * scale }}>
           <div style={{ position: "relative", width: screen.w, height: screen.h, transform: `scale(${scale})`, transformOrigin: "0 0", background: "#3a3d42" }}>
+            <Clock.Provider value={time}>
             {result?.tree && (() => {
               const size = measure(result.tree, screen);
               return <View control={result.tree} box={size} x={(screen.w - size.w) / 2} y={(screen.h - size.h) / 2} />;
             })()}
+            </Clock.Provider>
           </div>
         </div>
       </div>

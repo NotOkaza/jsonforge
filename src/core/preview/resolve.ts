@@ -1,6 +1,8 @@
 export type Json = Record<string, any>;
 export type Library = Map<string, Json>; // "namespace.name" -> definition
-export interface Control { name: string; props: Json; children: Control[] }
+import type { Chain } from "./animate";
+
+export interface Control { name: string; props: Json; children: Control[]; anims: Chain[] }
 
 export function addFile(lib: Library, file: Json): void {
   const ns = file["namespace"];
@@ -85,6 +87,34 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
     return { ...flatten(base, base["__ns"], vars, depth + 1), ...def, __base: undefined, __ns: def["controls"] ? def["__ns"] : base["__ns"] };
   };
 
+  /** Follows "next" links of an "@ns.anim" reference. */
+  const chainOf = (ref: string, ns: string, vars: Json): Chain | null => {
+    const steps: Json[] = [];
+    const seen: string[] = [];
+    let next: any = ref;
+    let scope = ns;
+    while (typeof next === "string" && next.startsWith("@") && steps.length < 30) {
+      const [a, b] = next.slice(1).split(".");
+      const key: string = b ? `${a}.${b}` : `${scope}.${a}`;
+      if (seen.includes(key)) return { steps, loopAt: seen.indexOf(key) };
+      const found = lib.get(key);
+      if (!found) {
+        warnings.add(`animasi "${next}" tidak ditemukan`);
+        break;
+      }
+      scope = found["__ns"];
+      const def = flatten(found, scope, vars, 0);
+      const local: Json = { ...vars };
+      for (const [k, v] of Object.entries(def)) if (k.startsWith("$") && !(k.replace("|default", "") in local)) local[k.replace("|default", "")] = v;
+      const step: Json = {};
+      for (const [k, v] of Object.entries(def)) if (!k.startsWith("$") && !k.startsWith("__")) step[k] = k === "next" ? v : evaluate(v, local);
+      seen.push(key);
+      steps.push(step);
+      next = step["next"]?.startsWith?.("$") ? evaluate(step["next"], local) : step["next"];
+    }
+    return steps.length ? { steps, loopAt: -1 } : null;
+  };
+
   const build = (name: string, raw: Json, ns: string, inherited: Json, depth: number): Control | null => {
     if (depth > 40 || budget-- <= 0) return null;
     const def = flatten(raw, ns, inherited, 0);
@@ -143,7 +173,18 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
         if (child) children.push(child);
       }
     }
-    return { name, props, children };
+    const anims: Chain[] = [];
+    const refs: string[] = [...(Array.isArray(props["anims"]) ? props["anims"] : [])];
+    for (const key of ["alpha", "offset", "size", "color", "uv"]) {
+      if (typeof props[key] !== "string" || !props[key].startsWith("@")) continue;
+      refs.push(props[key]);
+      delete props[key]; // the animation supplies the value
+    }
+    for (const ref of refs) {
+      const chain = typeof ref === "string" ? chainOf(ref, scope, vars) : null;
+      if (chain) anims.push(chain);
+    }
+    return { name, props, children, anims };
   };
 
   const def = lib.get(id);
