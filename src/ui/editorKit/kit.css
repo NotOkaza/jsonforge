@@ -1,0 +1,183 @@
+#actionbar button.held,
+  #actionbar button.latched {
+    background: #0e639c;
+    color: #fff
+  }
+#actionbar button.locked {
+    background: #c27a00;
+    color: #fff
+  }
+#ckb {
+    --ckb-scale: 1.2;
+    display: none;
+    position: fixed;
+    left: 8px;
+    bottom: 90px;
+    width: calc(min(50vw, 240px)*var(--ckb-scale));
+    max-width: calc(100vw - 16px);
+    z-index: 9000;
+    background: rgba(27, 27, 28, .94);
+    border: 1px solid #444;
+    border-radius: 8px;
+    padding: 3px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .5)
+  }
+#ckb.show {
+    display: block
+  }
+.ckb-handle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: calc(16px*var(--ckb-scale));
+    margin-bottom: 3px;
+    touch-action: none;
+    color: #999;
+    font-family: sans-serif;
+    font-size: calc(10px*var(--ckb-scale));
+    cursor: grab
+  }
+.ckb-x {
+    border: 0;
+    background: none;
+    color: #ccc;
+    font-family: sans-serif;
+    font-size: calc(12px*var(--ckb-scale));
+    padding: 0 6px;
+    height: calc(16px*var(--ckb-scale))
+  }
+.ckb-row {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 2px
+  }
+.ckb-row:last-child {
+    margin-bottom: 0
+  }
+.ckb-k {
+    flex: 1 1 0;
+    min-width: 0;
+    height: calc(22px*var(--ckb-scale));
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: #3a3a3d;
+    color: #eee;
+    font-family: sans-serif;
+    font-size: calc(11px*var(--ckb-scale));
+    line-height: 1;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    display: flex;
+    align-items: center;
+    justify-content: center
+  }
+.ckb-k.ckb-mod,
+  .ckb-k.ckb-fn {
+    background: #2a2a2d;
+    font-size: calc(13px*var(--ckb-scale))
+  }
+.ckb-k.down {
+    background: #5a5a60
+  }
+.ckb-k.held,
+  .ckb-k.latched {
+    background: #0e639c;
+    color: #fff
+  }
+.ckb-k.locked {
+    background: #c27a00;
+    color: #fff
+  }
+.ckb-resize {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 22px;
+    height: 22px;
+    touch-action: none;
+    cursor: nwse-resize;
+    border-radius: 0 0 8px 0;
+    background: linear-gradient(135deg, transparent 52%, #888 52%, #888 62%, transparent 62%, transparent 72%, #888 72%, #888 82%, transparent 82%)
+  }
+#actionbar {
+    background: #1b1b1c;
+    border-top: 1px solid #333;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: minmax(28px, auto);
+    align-content: start;
+    gap: 2px;
+    padding: 3px 4px;
+    display: grid;
+    overflow: visible
+  }
+#actionbar button {
+    color: #d8d8d8;
+    text-align: center;
+    white-space: nowrap;
+    background: 0 0;
+    border: 0;
+    border-radius: 4px;
+    width: 100%;
+    min-width: 0;
+    min-height: 28px;
+    padding: 2px 1px;
+    font-size: 11px;
+    font-weight: 600
+  }
+#actionbar button.pressed,
+  #actionbar button:active {
+    background: #3a3a3b
+  }
+#actionbar button:disabled {
+    opacity: .35
+  }
+#actionbar #btn-down,
+  #actionbar #btn-left,
+  #actionbar #btn-redo,
+  #actionbar #btn-right,
+  #actionbar #btn-undo,
+  #actionbar #btn-up {
+    font-size: 15px
+  }
+#actionbar .mod-hold {
+    color: #6cb6ff;
+    touch-action: none
+  }
+#actionbar button.mod-hold.pressed,
+  #actionbar button.mod-hold:active {
+    color: #fff;
+    background: #0e639c
+  }
+.sel-handle {
+    position: absolute;
+    display: none;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    z-index: 11;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent
+  }
+.sel-handle::before {
+    content: "";
+    position: absolute;
+    left: 15px;
+    top: 1.3px;
+    width: 14px;
+    height: 14px;
+    background: #3794ff;
+    border-radius: 50% 0 50% 50%;
+    transform: rotate(-45deg)
+  }
+#actionbar #btn-del-char,
+  #actionbar #btn-del-word {
+    color: #ff9a9a
+  }
+#actionbar { padding-bottom: 3px; }
+.jf-kit-toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 20001; background: #252526; color: #ddd; border: 1px solid #444; border-radius: 8px; padding: 8px 14px; }
+.jf-json-preview { display: flex; flex-direction: column; } .jf-json-preview__body { flex: 1; min-height: 0; position: relative; } #actionbar { flex: none; }

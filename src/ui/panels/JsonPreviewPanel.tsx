@@ -4,6 +4,8 @@ import { Container } from "../../core/di/Container";
 import { ProjectService } from "../../core/services/ProjectService";
 import { JsonUiExporter } from "../../core/io/JsonUiExporter";
 import { useProjectStore } from "../../state/projectStore";
+import { attachEditorKit } from "../editorKit/kit";
+import "../editorKit/kit.css";
 import { useJsonDraft } from "../../state/jsonDraft";
 import { applyJson } from "../../core/io/applyJson";
 
@@ -37,6 +39,7 @@ export function JsonPreviewPanel() {
     return () => clearTimeout(timer);
   }, [version, exporter, edited]);
 
+  const applyRef = useRef<() => void>(() => undefined);
   const apply = () => {
     try {
       applyJson(editorRef.current?.getValue() ?? text);
@@ -48,6 +51,8 @@ export function JsonPreviewPanel() {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+
+  applyRef.current = apply;
 
   const discard = () => {
     const project = Container.resolve<ProjectService>(ProjectService.NAME);
@@ -74,6 +79,7 @@ export function JsonPreviewPanel() {
       </div>
       {error && <div className="jf-json-preview__error" role="alert">{error}</div>}
       <div className="jf-json-preview__body">
+        <div id="editor-container" style={{ height: "100%" }}>
         <Editor
           height="100%"
           language="json"
@@ -97,6 +103,7 @@ export function JsonPreviewPanel() {
           }}
           onMount={editor => {
             editorRef.current = editor;
+            attachEditorKit(editor, { apply: () => applyRef.current() });
           }}
           options={{
             minimap: { enabled: false },
@@ -107,10 +114,36 @@ export function JsonPreviewPanel() {
             automaticLayout: true,
             folding: false,
             lineNumbersMinChars: 2,
-            accessibilitySupport: "off"
+            accessibilitySupport: "off",
+            editContext: false,
+            fixedOverflowWidgets: true,
+            quickSuggestions: { other: true, strings: true, comments: false },
+            lineDecorationsWidth: 6,
+            glyphMargin: false,
+            smoothScrolling: false,
+            autoIndent: "brackets",
+            formatOnPaste: false,
+            stickyScroll: { enabled: false }
           }}
         />
+        </div>
       </div>
+      <div id="actionbar">
+        <button type="button" id="btn-show-suggestion">Suggest</button>
+        <button type="button" id="btn-mod-ctrl" className="mod-hold">Ctrl</button>
+        <button type="button" id="btn-mod-alt" className="mod-hold">Alt</button>
+        <button type="button" id="btn-mod-shift" className="mod-hold">Shift</button>
+        <button type="button" id="btn-undo">↶</button>
+        <button type="button" id="btn-redo">↷</button>
+        <button type="button" id="btn-left">←</button>
+        <button type="button" id="btn-right">→</button>
+        <button type="button" id="btn-up">↑</button>
+        <button type="button" id="btn-down">↓</button>
+        <button type="button" id="btn-del-char">⌫ Huruf</button>
+        <button type="button" id="btn-del-word">⌫ Kata</button>
+        <button type="button" id="btn-ckb">⌨ Keyboard</button>
+      </div>
+      <div id="ckb"></div>
     </div>
   );
 }
