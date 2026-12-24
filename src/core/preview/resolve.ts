@@ -1,3 +1,4 @@
+import { GLOBAL_SAMPLE, sampleItems } from "./samples";
 export type Json = Record<string, any>;
 export type Library = Map<string, Json>; // "namespace.name" -> definition
 import type { Chain } from "./animate";
@@ -68,7 +69,7 @@ export function evaluate(input: any, vars: Json, bag: Json = {}, seen = 0): any 
 }
 
 export function resolve(lib: Library, id: string, warnings: Set<string>): Control | null {
-  let budget = 1500;
+  let budget = 5000;
 
   /** Flattens the "@" chain: the base first, the extending control wins. */
   const flatten = (def: Json, ns: string, vars: Json, depth: number): Json => {
@@ -115,7 +116,7 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
     return steps.length ? { steps, loopAt: -1 } : null;
   };
 
-  const build = (name: string, raw: Json, ns: string, inherited: Json, depth: number): Control | null => {
+  const build = (name: string, raw: Json, ns: string, inherited: Json, depth: number, data: Json = GLOBAL_SAMPLE, siblings = new Map<string, Json>()): Control | null => {
     if (depth > 40 || budget-- <= 0) return null;
     const def = flatten(raw, ns, inherited, 0);
     const scope = def["__ns"] ?? ns;
@@ -131,15 +132,24 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
       if (evaluate(rule.requires, vars) !== true) continue;
       for (const [k, v] of Object.entries(rule)) if (k.startsWith("$")) vars[k.replace("|default", "")] = v;
     }
-    const bag: Json = {};
+    const bag: Json = { ...data };
     for (const [k, v] of Object.entries(def["property_bag"] ?? {})) bag[k] = evaluate(v, vars);
+    siblings.set(name, bag);
 
-    // "view" bindings within one control, fed by property_bag values.
+    // Data bindings take sample values; "view" bindings are computed here or from a sibling.
     for (const rule of (evaluate(def["bindings"], vars) ?? []) as Json[]) {
-      if (rule["binding_type"] !== "view" || rule["source_control_name"]) continue;
-      const source = String(rule["source_property_name"] ?? "");
-      const value = evaluate(source, vars, bag);
-      if (value !== undefined && value !== source) bag[String(rule["target_property_name"])] = value;
+      const type = evaluate(rule["binding_type"], vars);
+      if (type === "view") {
+        const from = rule["source_control_name"] ? siblings.get(String(evaluate(rule["source_control_name"], vars))) : bag;
+        if (!from) continue;
+        const source = String(rule["source_property_name"] ?? "");
+        const value = evaluate(source, vars, from);
+        if (value !== undefined && value !== source) bag[String(rule["target_property_name"])] = value;
+      } else {
+        const source = String(evaluate(rule["binding_name"], vars) ?? "");
+        const value = source ? evaluate(source, vars, bag) : undefined;
+        if (value !== undefined && value !== source) bag[String(evaluate(rule["binding_name_override"], vars) ?? source)] = value;
+      }
     }
 
     const props: Json = {};
@@ -148,8 +158,8 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
       props[k] = evaluate(v, vars, bag);
     }
     if ("#visible" in bag) props["visible"] = bag["#visible"];
+    if (typeof bag["#texture"] === "string" && props["type"] === "image") props["texture"] = bag["#texture"];
     if (props["ignored"] === true) return null;
-    if (def["factory"] || props["type"] === "factory") warnings.add("isi factory berasal dari game, tidak digambar");
 
     let list: Json[] = [...(evaluate(def["controls"], vars) ?? [])];
     for (const mod of (def["__mods"] ?? def["modifications"] ?? []) as Json[]) {
@@ -174,12 +184,22 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
       } else warnings.add("grid tanpa grid_dimensions statis tidak digambar");
     }
     const children: Control[] = [];
+    const near = new Map<string, Json>();
     for (const item of list) {
       for (const [key, body] of Object.entries(item)) {
         const [childName, base] = key.split("@");
-        const child = build(childName!, { ...(body as Json), __ns: scope, __base: base }, scope, vars, depth + 1);
+        const child = build(childName!, { ...(body as Json), __ns: scope, __base: base }, scope, vars, depth + 1, data, near);
         if (child) children.push(child);
       }
+    }
+    const factory = evaluate(def["factory"], vars) ?? (props["type"] === "factory" ? def : null);
+    if (factory) {
+      const items = sampleItems(factory, evaluate(def["collection_name"], vars));
+      if (!items.length) warnings.add("isi factory berasal dari game, tidak digambar");
+      items.forEach((item, i) => {
+        const child = build(`item${i}`, { __ns: scope, __base: item.ref }, scope, vars, depth + 1, { ...data, ...item.data });
+        if (child) children.push(child);
+      });
     }
     const anims: Chain[] = [];
     const refs: string[] = [...(Array.isArray(props["anims"]) ? props["anims"] : [])];
