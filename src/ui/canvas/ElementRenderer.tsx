@@ -9,6 +9,8 @@ import { Container } from "../../core/di/Container";
 import { TextureService, TextureMeta } from "../../core/services/TextureService";
 import { TextureCanvas } from "./TextureCanvas";
 import { TEXTURE_MIME, TEXTURE_SLOTS, applyTexture, findTexture } from "./textureDrop";
+import { missingUrl } from "./missingTexture";
+import { VANILLA } from "../../core/preview/vanilla";
 
 interface Props {
   node: ElementNode;
@@ -147,6 +149,19 @@ function useTexture(name: string): TextureMeta | null {
   return meta;
 }
 
+function Fallback({ path }: { path: string }) {
+  const [failed, setFailed] = useState("");
+  return (
+    <img
+      src={failed === path || path.startsWith("#") ? missingUrl() : `${VANILLA}${path}.png`}
+      onError={() => setFailed(path)}
+      alt=""
+      draggable={false}
+      style={{ width: "100%", height: "100%", imageRendering: "pixelated", pointerEvents: "none" }}
+    />
+  );
+}
+
 function ImageBody({ node, textureKey }: { node: ElementNode; textureKey: string }) {
   const textureName = String(node.properties[textureKey] ?? "");
   const tint = String(node.properties["color"] ?? "#ffffff");
@@ -158,7 +173,7 @@ function ImageBody({ node, textureKey }: { node: ElementNode; textureKey: string
   if (!meta) {
     return (
       <div className="jf-render__image jf-render__image--missing">
-        {textureName && <span className="jf-render__placeholder-text">{textureName}</span>}
+        {textureName && <Fallback path={textureName} />}
       </div>
     );
   }

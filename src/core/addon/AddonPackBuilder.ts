@@ -246,7 +246,7 @@ export class AddonPackBuilder {
         warnings.push(`Could not read texture "${texture.meta.name}" - it will be missing from the pack.`);
         continue;
       }
-      zip.file(`${rpDir}${texture.packPath}.png`, bytes);
+      zip.file(`${rpDir}${texture.packPath}.${texture.meta.mime === "image/jpeg" ? "jpg" : "png"}`, bytes);
 
       const slice = texture.meta.nineSlice;
       if (!slice.some(value => value !== 0)) continue;

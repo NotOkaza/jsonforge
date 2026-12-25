@@ -1,7 +1,7 @@
 import { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Container } from "../../core/di/Container";
 import { ProjectService } from "../../core/services/ProjectService";
-import { TextureService } from "../../core/services/TextureService";
+import { textureKey } from "../../core/services/TextureService";
 import { JsonUiExporter } from "../../core/io/JsonUiExporter";
 import { stripComments } from "../../core/io/applyJson";
 import { Control, Json, Library, addFile, resolve } from "../../core/preview/resolve";
@@ -11,10 +11,12 @@ import { useProjectStore } from "../../state/projectStore";
 import { useJsonDraft } from "../../state/jsonDraft";
 import { useJsonSelection } from "../../state/jsonSelection";
 import { annotate, at, shift } from "../../core/json/doc";
-import { editDoc, otherFiles, step } from "../../core/json/workspace";
+import { readWorkspace, editDoc, otherFiles, step } from "../../core/json/workspace";
 import { Menu, MenuItem } from "../Menu";
 import { entryOf } from "../../core/io/rawJson";
 import { findTexture } from "../canvas/textureDrop";
+import { missingUrl } from "../canvas/missingTexture";
+import { useTextureList } from "../../hooks/useTextureList";
 import { createContext, useContext } from "react";
 import { sample } from "../../core/preview/animate";
 import { PageActive, useLive } from "../../hooks/useLive";
@@ -153,13 +155,14 @@ function Texture({ z, path, box, slice, uv, uvSize, tint, tiled, clip, gray, kee
   // Shown as an <img>: browsers drop canvas pixels in the background, not decoded images.
   const [shown, setShown] = useState<{ url: string; fit: "contain" | "fill" } | null>(null);
   const repaint = useRepaint();
+  const textures = useTextureList();
   useEffect(() => {
     let dead = false;
-    const own = findTexture(Container.resolve<TextureService>(TextureService.NAME).list(), path);
+    const own = findTexture(textures, path);
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = async () => {
-      const side = own ? null : await vanillaSlice(path);
+      const side = own ? workspaceSlice(path) : await vanillaSlice(path);
       if (dead) return;
       const canvas = document.createElement("canvas");
       const raw = slice ?? side?.["nineslice_size"] ?? own?.nineSlice ?? 0;
@@ -208,12 +211,31 @@ function Texture({ z, path, box, slice, uv, uvSize, tint, tiled, clip, gray, kee
       ctx.putImageData(new ImageData(ninesliceResize({ nineslice_size: [l, t, r, b], base_size: [bw, bh] }, pixels, w, h), w, h), 0, 0);
       done();
     };
-    img.src = own?.url ?? `${VANILLA}${path}.png`;
+    const sources = own ? [own.url] : [`${VANILLA}${path}.png`, `${VANILLA}${path}.jpg`];
+    let next = 0;
+    img.onerror = () => {
+      if (dead) return;
+      const source = sources[++next];
+      if (source) img.src = source;
+      else setShown({ url: missingUrl(), fit: "fill" });
+    };
+    img.src = sources[0]!;
     return () => {
       dead = true;
     };
-  }, [path, box.w, box.h, String(slice), String(uv), String(uvSize), tint, tiled, keepRatio, repaint]);
+  }, [path, box.w, box.h, String(slice), String(uv), String(uvSize), tint, tiled, keepRatio, repaint, textures]);
   return shown && <img src={shown.url} alt="" draggable={false} style={{ objectFit: shown.fit, pointerEvents: "none", zIndex: z, position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated", clipPath: clip, filter: gray ? "grayscale(1)" : undefined }} />;
+}
+
+function workspaceSlice(path: string): any {
+  const key = textureKey(path) + ".json";
+  const found = Object.entries(readWorkspace().files).find(([name]) => name.toLowerCase().endsWith(key));
+  if (!found) return null;
+  try {
+    return JSON.parse(found[1]);
+  } catch {
+    return null;
+  }
 }
 
 /** Which named children of a button or toggle are hidden in its current state. */

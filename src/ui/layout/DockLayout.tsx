@@ -7,7 +7,6 @@ export type DockId =
   | "hierarchy"
   | "canvas"
   | "properties"
-  | "textures"
   | "bindings"
   | "json"
   | "preview"

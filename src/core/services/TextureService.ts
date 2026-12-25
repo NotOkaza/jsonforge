@@ -42,6 +42,13 @@ interface PresetNineslice {
   base_size?: number | [number, number];
 }
 
+export const textureKey = (name: string): string => {
+  const stem = name.toLowerCase().replace(/\.(png|jpe?g)$/, "");
+  return stem.includes("/") ? stem : "textures/ui/" + stem;
+};
+
+export const texturePath = (name: string): string => (name.includes("/") ? name : "textures/ui/" + name);
+
 export class TextureService extends Service {
   public static readonly NAME = "TextureService";
   public readonly bus = new EventBus();
@@ -174,15 +181,28 @@ export class TextureService extends Service {
     this.cache.clear();
   }
 
-  public async upload(file: File): Promise<TextureMeta> {
+  public async upload(file: File, name = texturePath(file.name)): Promise<TextureMeta> {
+    const old = this.list().find(t => t.source === "user" && textureKey(t.name) === textureKey(name));
+    if (old) await this.remove(old.id);
     const id = nanoid(10);
     const persistence = Container.resolve<PersistenceService>(PersistenceService.NAME);
-    await persistence.putTexture(id, file.name, file.type, file);
-    const meta = await this.buildMeta(id, file.name, file.type, file);
+    await persistence.putTexture(id, name, file.type, file);
+    const meta = await this.buildMeta(id, name, file.type, file);
     this.cache.set(id, meta);
     this.bus.emit("texture:added", meta);
     this.bus.emit("texture:list", this.list());
     return meta;
+  }
+
+  public async rename(id: string, name: string): Promise<void> {
+    const meta = this.cache.get(id);
+    if (!meta || meta.source !== "user") return;
+    const persistence = Container.resolve<PersistenceService>(PersistenceService.NAME);
+    const row = await persistence.getTexture(id);
+    if (!row) return;
+    await persistence.putTexture(id, name, row.mime, row.blob);
+    this.cache.set(id, { ...meta, name });
+    this.bus.emit("texture:list", this.list());
   }
 
   public async remove(id: string): Promise<void> {
@@ -230,10 +250,11 @@ export class TextureService extends Service {
   }
 
   public findByName(name: string): TextureMeta | undefined {
-    for (const meta of this.cache.values()) {
-      if (meta.name === name) return meta;
-    }
-    return undefined;
+    const all = this.list();
+    const exact = all.find(t => t.name === name);
+    if (exact) return exact;
+    const key = textureKey(name);
+    return all.find(t => t.source === "user" && textureKey(t.name) === key) ?? all.find(t => textureKey(t.name) === key);
   }
 
   public list(): TextureMeta[] {

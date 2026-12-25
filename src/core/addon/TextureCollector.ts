@@ -40,7 +40,9 @@ export class TextureCollector {
       return name;
     }
 
-    const packPath = `textures/ui/${this.packNamespace}/${this.uniqueFileName(meta.name)}`;
+    const packPath = meta.source === "user" && meta.name.startsWith("textures/")
+      ? meta.name.replace(/\.(png|jpe?g)$/i, "")
+      : `textures/ui/${this.packNamespace}/${this.uniqueFileName(meta.name)}`;
     this.byName.set(name, { meta, packPath });
     return packPath;
   };
@@ -58,7 +60,7 @@ export class TextureCollector {
     const base =
       name
         .substring(name.lastIndexOf("/") + 1)
-        .replace(/\.png$/i, "")
+        .replace(/\.(png|jpe?g)$/i, "")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .toLowerCase()

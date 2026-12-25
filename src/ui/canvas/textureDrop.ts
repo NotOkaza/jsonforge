@@ -1,6 +1,6 @@
 import { ElementNode } from "../../core/element/ElementNode";
 import { Container } from "../../core/di/Container";
-import { TextureService, TextureMeta } from "../../core/services/TextureService";
+import { TextureService, TextureMeta, textureKey } from "../../core/services/TextureService";
 import { PropertyValue } from "../../core/property/base/PropertyType";
 
 export const TEXTURE_MIME = "application/jsonforge-texture";
@@ -22,19 +22,10 @@ export type PropertyEntry = {
 /** Resolves a texture reference against the library, by id or by name. */
 export function findTexture(list: TextureMeta[], query: string): TextureMeta | null {
   if (!query) return null;
-  const lower = query.toLowerCase();
-  const base = lower.split("/").pop() ?? lower;
-  const stem = base.replace(/\.[^.]+$/, "");
-  for (const tex of list) {
-    if (tex.id === query || tex.name === query) return tex;
-  }
-  for (const tex of list) {
-    const texName = tex.name.toLowerCase();
-    const texStem = texName.replace(/\.[^.]+$/, "");
-    if (texName === base || texStem === stem) return tex;
-    if (texStem === lower || texName === lower) return tex;
-  }
-  return null;
+  const exact = list.find(t => t.id === query || t.name === query);
+  if (exact) return exact;
+  const key = textureKey(query);
+  return list.find(t => t.source === "user" && textureKey(t.name) === key) ?? list.find(t => textureKey(t.name) === key) ?? null;
 }
 
 /**

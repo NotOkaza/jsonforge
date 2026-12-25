@@ -8,7 +8,6 @@ const TABS: Array<{ id: DockId; label: string }> = [
   { id: "toolbox", label: "Tambah" },
   { id: "hierarchy", label: "Pohon" },
   { id: "properties", label: "Properti" },
-  { id: "textures", label: "Tekstur" },
   { id: "bindings", label: "Binding" },
   { id: "manager", label: "Manager" },
   { id: "json", label: "JSON" },

@@ -70,7 +70,7 @@ export function TextureField({ value, onChange }: Props) {
         value={value}
         onClose={() => setPicking(false)}
         onPick={meta => {
-          onChange(meta.name);
+          onChange(meta.name.replace(/\.(png|jpe?g)$/i, ""));
           setPicking(false);
         }}
       />

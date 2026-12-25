@@ -7,7 +7,6 @@ import { ToolboxPanel } from "./ui/panels/ToolboxPanel";
 import { HierarchyPanel } from "./ui/panels/HierarchyPanel";
 import { CanvasPanel } from "./ui/panels/CanvasPanel";
 import { PropertiesPanel } from "./ui/panels/PropertiesPanel";
-import { TexturesPanel } from "./ui/panels/TexturesPanel";
 import { BindingsPanel } from "./ui/panels/BindingsPanel";
 import { PreviewPanel } from "./ui/panels/PreviewPanel";
 import { ManagerPanel } from "./ui/panels/ManagerPanel";
@@ -59,12 +58,7 @@ const DEFAULT_LAYOUT: DockNode = {
     second: {
       direction: "column",
       first: "properties",
-      second: {
-        direction: "column",
-        first: "textures",
-        second: "bindings",
-        splitPercentage: 40
-      },
+      second: "bindings",
       splitPercentage: 55
     },
     splitPercentage: 72
@@ -255,7 +249,6 @@ export function App() {
       hierarchy: { title: "Hierarchy", content: <JsonAware view="tree"><HierarchyPanel /></JsonAware> },
       canvas: { title: "Canvas", content: <CanvasPanel /> },
       properties: { title: "Properties", content: <JsonAware view="props"><PropertiesPanel /></JsonAware> },
-      textures: { title: "Textures", content: <TexturesPanel /> },
       bindings: { title: "Bindings", content: <JsonAware view="bindings"><BindingsPanel /></JsonAware> },
       json: { title: "JSON UI", content: (
         <Suspense fallback={<div className="jf-panel__hint">Memuat editor...</div>}>

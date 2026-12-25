@@ -5,6 +5,17 @@ import { useProjectStore } from "../../state/projectStore";
 import { useMobileTab } from "../../state/mobileTab";
 import { Menu } from "../Menu";
 import { useJsonSelection } from "../../state/jsonSelection";
+import { Container } from "../../core/di/Container";
+import { TextureService, texturePath } from "../../core/services/TextureService";
+import { useTextureList } from "../../hooks/useTextureList";
+
+const IMAGE = /\.(png|jpe?g)$/i;
+
+const imagePath = (folder: string, path: string) => {
+  const at = path.search(/(^|\/)textures\//);
+  if (at >= 0) return path.slice(at).replace(/^\//, "");
+  return (folder.includes("textures/") ? folder : "textures/ui/") + path;
+};
 
 const clean = (path: string) => path.trim().replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\//, "");
 
@@ -47,7 +58,10 @@ export function ManagerPanel() {
   const [dialog, setDialog] = useState<Ask | null>(null);
   const [importing, setImporting] = useState(false);
   const { files, active } = readWorkspace();
-  const all = Object.keys(files).sort();
+  const textures = useTextureList().filter(t => t.source === "user");
+  const images = new Map(textures.map(t => [texturePath(t.name), t]));
+  const all = [...Object.keys(files), ...images.keys()].sort();
+  const service = () => Container.resolve<TextureService>(TextureService.NAME);
 
   // Direct children of the folder on screen.
   const folders = new Set<string>();
@@ -96,7 +110,13 @@ export function ManagerPanel() {
         const next = folder + value + (isFolder ? "/" : "");
         if (next === old) return;
         if (all.some(k => (isFolder ? k.startsWith(next) : k === next))) return `${value} sudah ada.`;
+        const texture = images.get(old);
+        if (texture) {
+          void service().rename(texture.id, next + (IMAGE.test(next) ? "" : IMAGE.exec(old)?.[0] ?? ""));
+          return;
+        }
         const moved = (k: string) => (k === old || (isFolder && k.startsWith(old)) ? next + k.slice(old.length) : k);
+        if (isFolder) for (const [path, t] of images) if (path.startsWith(old)) void service().rename(t.id, moved(path));
         save(f => {
           const entries = Object.entries(f);
           for (const [k] of entries) delete f[k];
@@ -110,12 +130,14 @@ export function ManagerPanel() {
     const target = folder + name;
     setDialog({
       title: `Hapus ${name}?`, ok: () => {
+        for (const [path, t] of images) if (path === target || (name.endsWith("/") && path.startsWith(target))) void service().remove(t.id);
+        if (images.has(target)) return;
         save(f => { for (const k of Object.keys(f)) if (k === target || (name.endsWith("/") && k.startsWith(target))) delete f[k]; });
       }
     });
   };
 
-  const add = (found: Array<[string, string]>, skipped: number) => {
+  const add = async (found: Array<[string, string]>, pictures: Array<[string, Blob]>, skipped: number) => {
     if (found.length) save(f => {
       for (const [path, text] of found) {
         let target = folder + clean(path);
@@ -123,14 +145,24 @@ export function ManagerPanel() {
         f[target] = text || "{}";
       }
     });
-    setNote(skipped ? `${skipped} file bukan JSON dilewati.` : "");
+    for (const [path, blob] of pictures) {
+      const target = imagePath(folder, clean(path));
+      const type = /\.png$/i.test(path) ? "image/png" : "image/jpeg";
+      await service().upload(new File([blob], target, { type }), target);
+    }
+    setNote([pictures.length ? `${pictures.length} texture masuk.` : "", skipped ? `${skipped} file lain dilewati.` : ""].join(" ").trim());
   };
 
   const pick = async (e: ChangeEvent<HTMLInputElement>) => {
     const list = Array.from(e.target.files ?? []);
     e.target.value = "";
     const json = list.filter(f => f.name.endsWith(".json"));
-    add(await Promise.all(json.map(async f => [f.webkitRelativePath || f.name, await f.text()] as [string, string])), list.length - json.length);
+    const pictures = list.filter(f => IMAGE.test(f.name));
+    await add(
+      await Promise.all(json.map(async f => [f.webkitRelativePath || f.name, await f.text()] as [string, string])),
+      pictures.map(f => [f.webkitRelativePath || f.name, f] as [string, Blob]),
+      list.length - json.length - pictures.length
+    );
   };
 
   const pickZip = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -141,7 +173,12 @@ export function ManagerPanel() {
       const zip = await JSZip.loadAsync(file);
       const items = Object.values(zip.files).filter(f => !f.dir);
       const json = items.filter(f => f.name.endsWith(".json"));
-      add(await Promise.all(json.map(async f => [f.name, await f.async("string")] as [string, string])), items.length - json.length);
+      const pictures = items.filter(f => IMAGE.test(f.name));
+      await add(
+        await Promise.all(json.map(async f => [f.name, await f.async("string")] as [string, string])),
+        await Promise.all(pictures.map(async f => [f.name, await f.async("blob")] as [string, Blob])),
+        items.length - json.length - pictures.length
+      );
     } catch {
       setNote("File zip tidak bisa dibaca.");
     }
@@ -173,10 +210,12 @@ export function ManagerPanel() {
         ))}
         {here.map(name => {
           const path = folder + name;
+          const texture = images.get(path);
           return (
             <div key={path} className="jf-jsondoc__file">
               <button type="button" className={"jf-jsondoc__row" + (path === active ? " jf-jsondoc__row--on" : "")}
-                onClick={() => open(path)}>📄 {name}</button>
+                onClick={() => texture ? setNote(`${name}: ${texture.width}×${texture.height}, pakai "${path.replace(IMAGE, "")}"`) : open(path)}>
+                {texture ? <img src={texture.url} alt="" width={16} height={16} style={{ objectFit: "contain", imageRendering: "pixelated", verticalAlign: "middle" }} /> : "📄"} {name}</button>
               <Menu label={`Opsi ${name}`} items={[{ label: "Ganti nama", run: () => rename(name) }, { label: "Hapus", run: () => erase(name) }]} />
             </div>
           );
