@@ -128,7 +128,8 @@ function applyTint(canvas: HTMLCanvasElement, tint: string) {
 }
 
 function Texture({ z, path, box, slice, uv, uvSize, tint, tiled, clip, gray, keepRatio }: { z: number; keepRatio?: boolean; path: string; box: Box; slice: any; uv?: number[]; uvSize?: number[]; tint?: string; tiled?: boolean; clip?: string; gray?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
+  // Shown as an <img>: browsers drop canvas pixels in the background, not decoded images.
+  const [shown, setShown] = useState<{ url: string; fit: "contain" | "fill" } | null>(null);
   const repaint = useRepaint();
   useEffect(() => {
     let dead = false;
@@ -137,8 +138,8 @@ function Texture({ z, path, box, slice, uv, uvSize, tint, tiled, clip, gray, kee
     img.crossOrigin = "anonymous";
     img.onload = async () => {
       const side = own ? null : await vanillaSlice(path);
-      const canvas = ref.current;
-      if (dead || !canvas) return;
+      if (dead) return;
+      const canvas = document.createElement("canvas");
       const raw = slice ?? side?.["nineslice_size"] ?? own?.nineSlice ?? 0;
       const s: number[] = Array.isArray(raw) ? raw : [raw, raw, raw, raw];
       const [l = 0, t = 0, r = l, b = t] = s;
@@ -147,13 +148,16 @@ function Texture({ z, path, box, slice, uv, uvSize, tint, tiled, clip, gray, kee
       const [bw, bh] = Array.isArray(base) ? base : [base, base];
       const w = Math.max(1, Math.round(box.w));
       const h = Math.max(1, Math.round(box.h));
-      const ctx = canvas.getContext("2d")!;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
       canvas.width = sliced ? w : img.naturalWidth;
       canvas.height = sliced ? h : img.naturalHeight;
       ctx.imageSmoothingEnabled = false;
       // Like the game: a plain image keeps its aspect unless keep_ratio is false; nine sliced ones stretch.
-      canvas.style.objectFit = keepRatio && !sliced && !tiled ? "contain" : "fill";
-      const done = () => { if (tint && tint !== "rgb(255,255,255)") applyTint(canvas, tint); };
+      const fit = keepRatio && !sliced && !tiled ? "contain" as const : "fill" as const;
+      const done = () => {
+        if (tint && tint !== "rgb(255,255,255)") applyTint(canvas, tint);
+        setShown({ url: canvas.toDataURL(), fit });
+      };
       if (!sliced && tiled) {
         canvas.width = w;
         canvas.height = h;
@@ -187,7 +191,7 @@ function Texture({ z, path, box, slice, uv, uvSize, tint, tiled, clip, gray, kee
       dead = true;
     };
   }, [path, box.w, box.h, String(slice), String(uv), String(uvSize), tint, tiled, keepRatio, repaint]);
-  return <canvas ref={ref} style={{ zIndex: z, position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated", clipPath: clip, filter: gray ? "grayscale(1)" : undefined }} />;
+  return shown && <img src={shown.url} alt="" draggable={false} style={{ objectFit: shown.fit, pointerEvents: "none", zIndex: z, position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated", clipPath: clip, filter: gray ? "grayscale(1)" : undefined }} />;
 }
 
 /** Which named children of a button or toggle are hidden in its current state. */
@@ -343,6 +347,7 @@ export function PreviewPanel({ editable = false, extra = [] }: { editable?: bool
   const elapsed = useRef(0);
   const [run, setRun] = useState(0);
   const [, setFontsReady] = useState(false);
+  useRepaint();
   useEffect(() => {
     Promise.all([document.fonts.load("10px Minecraft"), document.fonts.load("10px MinecraftTen")])
       .then(() => setFontsReady(true), () => undefined);
