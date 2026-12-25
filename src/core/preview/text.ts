@@ -10,8 +10,13 @@ const CODES: Record<string, string> = {
 export const textScale = (p: Json): number =>
   Number(p["font_scale_factor"] ?? 1) * (SIZES[String(p["font_size"] ?? "normal")] ?? 1);
 
+const SYMBOLS = /[\u2600-\u27bf]/;
+
+/** The game draws a label holding such symbols with its thinner unicode glyphs. */
+export const usesUnicodeFont = (p: Json): boolean => SYMBOLS.test(String(p["text"] ?? ""));
+
 export const fontFamily = (p: Json): string =>
-  p["font_type"] === "MinecraftTen" ? "MinecraftTen, Minecraft" : "Minecraft";
+  usesUnicodeFont(p) ? "ui-monospace, monospace" : p["font_type"] === "MinecraftTen" ? "MinecraftTen, Minecraft" : "Minecraft";
 
 export interface Run { text: string; color?: string; bold: boolean; italic: boolean }
 

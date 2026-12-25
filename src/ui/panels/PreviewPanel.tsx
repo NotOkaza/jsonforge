@@ -303,7 +303,8 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
           textAlign: p["text_alignment"] ?? "left", textShadow: p["shadow"] ? `${textScale(p)}px ${textScale(p)}px 0 rgba(0,0,0,0.6)` : undefined,
           fontFamily: fontFamily(p)
         }}>{runs(String(p["text"] ?? "")).map((r, i) => (
-          <span key={i} style={{ color: r.color, fontWeight: r.bold ? "bold" : undefined, fontStyle: r.italic ? "italic" : undefined }}>{r.text}</span>
+          <span key={i} style={{ color: r.color, fontWeight: r.bold ? "bold" : undefined, fontStyle: r.italic ? "italic" : undefined }}>{r.text.split(/(\u2605+)/).map((part, j) =>
+            part.startsWith("\u2605") ? <span key={j} style={{ fontSize: "0.6em" }}>{part}</span> : part)}</span>
         ))}</div>
       )}
       {p["type"] === "custom" && p["renderer"] && (

@@ -74,6 +74,25 @@ export function evaluate(input: any, vars: Json, bag: Json = {}, seen = 0): any 
   return unknown ? undefined : result;
 }
 
+const hasScroll = (c: Control): boolean => c.props["type"] === "scroll_view" || c.children.some(hasScroll);
+
+const texts = (c: Control): string[] =>
+  [...(c.props["type"] === "label" ? [String(c.props["text"])] : []), ...c.children.flatMap(texts)];
+
+/** Vanilla scrolling panels carry one scroll view per input mode; the game shows only one of them. */
+function singleScroll(children: Control[]): Control[] {
+  const seen = new Set<string>();
+  return children.filter(c => {
+    if (!hasScroll(c)) return true;
+    const content = texts(c);
+    if (!content.length) return true;
+    const key = JSON.stringify([content, c.props["size"], c.props["offset"], c.props["anchor_from"], c.props["anchor_to"]]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function resolve(lib: Library, id: string, warnings: Set<string>): Control | null {
   let budget = 5000;
 
@@ -224,7 +243,7 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
       const chain = typeof ref === "string" ? chainOf(ref, scope, vars) : null;
       if (chain) anims.push(chain);
     }
-    return { name, props, children, anims, bag, rules, path: def["__path"] };
+    return { name, props, children: singleScroll(children), anims, bag, rules, path: def["__path"] };
   };
 
   const find = (c: Control, name: string): Control | undefined => {
