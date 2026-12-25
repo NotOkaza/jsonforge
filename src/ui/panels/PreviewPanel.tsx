@@ -92,6 +92,9 @@ const Scrolling = createContext(false);
 
 const clips = (c: Control): boolean => Boolean(c.props["clips_children"]) || c.children.some(clips);
 
+/** Layers add up from parent to child, as in the game. */
+const Depth = createContext(0);
+
 const ANCHOR = (a: string): [number, number] => [
   a.includes("left") ? 0 : a.includes("right") ? 1 : 0.5,
   a.startsWith("top") ? 0 : a.startsWith("bottom") ? 1 : 0.5
@@ -124,7 +127,7 @@ function applyTint(canvas: HTMLCanvasElement, tint: string) {
   ctx.globalCompositeOperation = "source-over";
 }
 
-function Texture({ path, box, slice, uv, uvSize, tint, tiled, clip, gray, keepRatio }: { keepRatio?: boolean; path: string; box: Box; slice: any; uv?: number[]; uvSize?: number[]; tint?: string; tiled?: boolean; clip?: string; gray?: boolean }) {
+function Texture({ z, path, box, slice, uv, uvSize, tint, tiled, clip, gray, keepRatio }: { z: number; keepRatio?: boolean; path: string; box: Box; slice: any; uv?: number[]; uvSize?: number[]; tint?: string; tiled?: boolean; clip?: string; gray?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const repaint = useRepaint();
   useEffect(() => {
@@ -184,7 +187,7 @@ function Texture({ path, box, slice, uv, uvSize, tint, tiled, clip, gray, keepRa
       dead = true;
     };
   }, [path, box.w, box.h, String(slice), String(uv), String(uvSize), tint, tiled, keepRatio, repaint]);
-  return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated", clipPath: clip, filter: gray ? "grayscale(1)" : undefined }} />;
+  return <canvas ref={ref} style={{ zIndex: z, position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated", clipPath: clip, filter: gray ? "grayscale(1)" : undefined }} />;
 }
 
 /** Which named children of a button or toggle are hidden in its current state. */
@@ -206,6 +209,7 @@ function stateHidden(p: Json, hover: boolean, pressed: boolean, checked: boolean
 
 function View({ control, box, x, y }: { control: Control; box: Box; x: number; y: number }) {
   const time = useContext(Clock);
+  const above = useContext(Depth);
   const inScroll = useContext(Scrolling);
   const editing = useContext(Editing);
   const selected = useJsonSelection(s => s.path);
@@ -255,7 +259,8 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   } : null;
   const style: CSSProperties = {
     position: "absolute", left: x, top: y, width: box.w, height: box.h,
-    zIndex: Number(p["layer"] ?? 0), opacity: Number(p["alpha"] ?? 1),
+    // Only a faded element needs its own stacking group; otherwise layers compare across the whole screen.
+    zIndex: Number(p["alpha"] ?? 1) < 1 ? above + Number(p["layer"] ?? 0) : "auto", opacity: Number(p["alpha"] ?? 1),
     overflow: p["clips_children"] ? "hidden" : "visible",
     cursor: clickable ? "pointer" : undefined, userSelect: "none", WebkitUserSelect: "none"
   };
@@ -281,12 +286,14 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   let cursor = 0;
   const color = Array.isArray(p["color"]) ? `rgb(${p["color"].slice(0, 3).map((n: number) => n * 255).join(",")})` : "#fff";
   return (
+    <Depth.Provider value={above + Number(p["layer"] ?? 0)}>
     <Scrolling.Provider value={inScroll || scrollView}>
     <div style={{ ...style, ...(drag ? { transform: `translate(${drag[0]}px, ${drag[1]}px)` } : {}), ...(isSelected ? { outline: "1px solid #5a8cff" } : {}) }} title={control.name} {...(move ?? events)}>
-      {p["type"] === "image" && typeof p["texture"] === "string" && !p["texture"].startsWith("#") && <Texture path={p["texture"]} box={box} slice={p["nineslice_size"]} uv={p["uv"]} uvSize={p["uv_size"]}
+      {p["type"] === "image" && typeof p["texture"] === "string" && !p["texture"].startsWith("#") && <Texture z={above + Number(p["layer"] ?? 0)} path={p["texture"]} box={box} slice={p["nineslice_size"]} uv={p["uv"]} uvSize={p["uv_size"]}
         tint={Array.isArray(p["color"]) ? color : undefined} tiled={Boolean(p["tiled"])} keepRatio={p["keep_ratio"] !== false} clip={clipPath(p)} gray={Boolean(p["grayscale"])} />}
       {p["type"] === "label" && (
         <div className="mc-font" style={{
+          position: "relative", zIndex: above + Number(p["layer"] ?? 0),
           color, fontSize: 10 * textScale(p), lineHeight: `${10 * textScale(p)}px`, whiteSpace: "pre-wrap",
           textAlign: p["text_alignment"] ?? "left", textShadow: p["shadow"] ? `${textScale(p)}px ${textScale(p)}px 0 rgba(0,0,0,0.6)` : undefined,
           fontFamily: fontFamily(p)
@@ -295,7 +302,7 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
         ))}</div>
       )}
       {p["type"] === "custom" && p["renderer"] && (
-        <div style={{ position: "absolute", inset: 0, outline: "1px dashed #aaa", color: "#ddd", fontSize: 6, overflow: "hidden" }}>{String(p["renderer"])}</div>
+        <div style={{ position: "absolute", inset: 0, zIndex: above + Number(p["layer"] ?? 0), outline: "1px dashed #aaa", color: "#ddd", fontSize: 6, overflow: "hidden" }}>{String(p["renderer"])}</div>
       )}
       {control.children.map((child, i) => {
         if (hidden.has(child.name)) return null;
@@ -319,6 +326,7 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
       })}
     </div>
     </Scrolling.Provider>
+    </Depth.Provider>
   );
 }
 
@@ -440,7 +448,7 @@ export function PreviewPanel({ editable = false, extra = [] }: { editable?: bool
       </div>
       {(error || result?.error) && <div className="jf-json-preview__error">{error || result?.error}</div>}
       <div className="jf-preview__stage">
-        <div style={{ position: "relative", width: screen.w * scale, height: screen.h * scale }}>
+        <div style={{ position: "relative", isolation: "isolate", width: screen.w * scale, height: screen.h * scale }}>
           <div style={{ position: "relative", width: screen.w, height: screen.h, transform: `scale(${scale})`, transformOrigin: "0 0", background: "#3a3d42" }}>
             <Editing.Provider value={editable ? { scale } : null}>
             <Clock.Provider value={time}>
