@@ -1,4 +1,4 @@
-import { CSSProperties, PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Container } from "../../core/di/Container";
 import { ProjectService } from "../../core/services/ProjectService";
 import { TextureService } from "../../core/services/TextureService";
@@ -228,13 +228,28 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   const [checked, setChecked] = useState(Boolean(control.props["toggle_default_state"]));
   const clickable = p["type"] === "button" || p["type"] === "toggle";
   const hidden = stateHidden(p, hover, pressed, checked);
+  const inside = (e: ReactMouseEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  };
   const events = clickable && p["enabled"] !== false ? {
     onPointerEnter: (e: ReactPointerEvent) => { if (e.pointerType === "mouse") setHover(true); },
     onPointerLeave: () => { setHover(false); setPressed(false); },
-    onPointerDown: () => setPressed(true),
-    onPointerUp: () => setPressed(false),
+    onPointerDown: (e: ReactPointerEvent) => {
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setPressed(true);
+    },
+    onPointerMove: (e: ReactPointerEvent) => {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) setPressed(inside(e));
+    },
+    onPointerUp: (e: ReactPointerEvent) => {
+      setPressed(false);
+      if (!inside(e)) setHover(false);
+    },
     onPointerCancel: () => setPressed(false),
-    onClick: () => { if (p["type"] === "toggle") setChecked(v => !v); }
+    onLostPointerCapture: () => setPressed(false),
+    onClick: (e: ReactMouseEvent) => { if (p["type"] === "toggle" && inside(e)) setChecked(v => !v); }
   } : {};
   if (p["visible"] === false) return null;
   const move = editing && path ? {
