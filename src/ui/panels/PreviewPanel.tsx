@@ -49,6 +49,21 @@ function measure(c: Control, parent: Box): Box {
   return bounded(c.props, natural(c, parent), parent);
 }
 
+function columnsOf(p: Json, width: number, cell: number, count: number): number {
+  const fixed = Number(p["grid_dimensions"]?.[0]);
+  const flexible = p["grid_dynamic"] || p["grid_rescaling_type"] === "horizontal" || !(fixed > 0);
+  return Math.max(1, flexible ? Math.min(count, Math.floor(width / (cell || 1))) : fixed);
+}
+
+function gridSlot(p: Json, child: Json, index: number, width: number, cell: Box, count: number): [number, number] {
+  const at = child["grid_position"];
+  if (Array.isArray(at)) return [Number(at[0]), Number(at[1])];
+  const columns = columnsOf(p, width, cell.w, count);
+  if (p["grid_fill_direction"] !== "vertical") return [index % columns, Math.floor(index / columns)];
+  const rows = Math.max(1, Number(p["grid_dimensions"]?.[1]) || Math.ceil(count / columns));
+  return [Math.floor(index / rows), index % rows];
+}
+
 function natural(c: Control, parent: Box): Box {
   const size = c.props["size"] ?? ["100%", "100%"];
   const [rw, rh] = Array.isArray(size) ? size : [size, size];
@@ -60,6 +75,12 @@ function natural(c: Control, parent: Box): Box {
   }
   const guess = { w: length(rw, parent.w, 0, parent.w), h: length(rh, parent.h, 0, parent.h) };
   const kids = c.children.map(k => measure(k, guess));
+  if (c.props["type"] === "grid") {
+    const width = length(rw, parent.w, parent.w, parent.w);
+    const cells = c.children.map((k, i) => gridSlot(c.props, k.props, i, width, kids[i]!, kids.length));
+    const span = (axis: 0 | 1, side: "w" | "h") => kids.reduce((acc, k, i) => Math.max(acc, (cells[i]![axis] + 1) * k[side]), 0);
+    return { w: length(rw, parent.w, span(0, "w"), parent.w), h: length(rh, parent.h, span(1, "h"), parent.h) };
+  }
   const stack = c.props["type"] === "stack_panel";
   const vertical = c.props["orientation"] !== "horizontal";
   const total = (axis: "w" | "h", sum: boolean) =>
@@ -197,7 +218,7 @@ function Texture({ z, path, box, slice, uv, uvSize, tint, tiled, clip, gray, kee
 
 /** Which named children of a button or toggle are hidden in its current state. */
 function stateHidden(p: Json, hover: boolean, pressed: boolean, checked: boolean): Set<string> {
-  const toggle = p["type"] === "toggle";
+  const toggle = p["type"] === "toggle" || p["type"] === "dropdown";
   if (!toggle && p["type"] !== "button") return new Set();
   const keys = toggle
     ? ["unchecked_control", "checked_control", "unchecked_hover_control", "checked_hover_control",
@@ -226,8 +247,27 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
   const [hover, setHover] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [checked, setChecked] = useState(Boolean(control.props["toggle_default_state"]));
-  const clickable = p["type"] === "button" || p["type"] === "toggle";
+  const toggles = p["type"] === "toggle" || p["type"] === "dropdown";
+  const slider = p["type"] === "slider";
+  const clickable = p["type"] === "button" || toggles || slider;
+  const [amount, setAmount] = useState(Number(control.props["slider_default_value"] ?? 0.5));
   const hidden = stateHidden(p, hover, pressed, checked);
+  if (p["type"] === "dropdown" && !checked) hidden.add(String(p["dropdown_content_control"] ?? ""));
+  if (slider) {
+    const idle = [p["background_control"], p["progress_control"]];
+    const active = [p["background_hover_control"], p["progress_hover_control"]];
+    for (const name of hover || pressed ? idle : active) if (name) hidden.add(String(name));
+    const unused = hover || pressed ? p["default_control"] : p["hover_control"];
+    if (unused && p["default_control"] !== p["hover_control"]) hidden.add(String(unused));
+  }
+  const slide = (e: ReactPointerEvent) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const upright = p["slider_direction"] === "vertical";
+    const raw = upright ? (r.bottom - e.clientY) / r.height : (e.clientX - r.left) / r.width;
+    const steps = Number(p["slider_steps"] ?? 0);
+    const value = Math.min(1, Math.max(0, raw));
+    setAmount(steps > 1 ? Math.round(value * (steps - 1)) / (steps - 1) : value);
+  };
   const inside = (e: ReactMouseEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
     return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
@@ -239,9 +279,12 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
       e.stopPropagation();
       e.currentTarget.setPointerCapture(e.pointerId);
       setPressed(true);
+      if (slider) slide(e);
     },
     onPointerMove: (e: ReactPointerEvent) => {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) setPressed(inside(e));
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+      if (slider) slide(e);
+      else setPressed(inside(e));
     },
     onPointerUp: (e: ReactPointerEvent) => {
       setPressed(false);
@@ -249,7 +292,10 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
     },
     onPointerCancel: () => setPressed(false),
     onLostPointerCapture: () => setPressed(false),
-    onClick: (e: ReactMouseEvent) => { if (p["type"] === "toggle" && inside(e)) setChecked(v => !v); }
+    onClick: (e: ReactMouseEvent) => {
+      e.stopPropagation();
+      if (toggles && inside(e)) setChecked(v => !v);
+    }
   } : {};
   if (p["visible"] === false) return null;
   const move = editing && path ? {
@@ -281,8 +327,8 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
     position: "absolute", left: x, top: y, width: box.w, height: box.h,
     // Only a faded element needs its own stacking group; otherwise layers compare across the whole screen.
     zIndex: Number(p["alpha"] ?? 1) < 1 ? above + Number(p["layer"] ?? 0) : "auto", opacity: Number(p["alpha"] ?? 1),
-    overflow: p["clips_children"] ? "hidden" : "visible",
-    cursor: clickable ? "pointer" : undefined, userSelect: "none", WebkitUserSelect: "none"
+    overflow: p["clips_children"] ? "hidden" : "visible", clipPath: p["type"] === "image" ? undefined : clipPath(p),
+    cursor: clickable ? "pointer" : undefined, touchAction: slider ? "none" : undefined, userSelect: "none", WebkitUserSelect: "none"
   };
   // The view port scrolls; a scroll_view without one scrolls itself.
   // Like the game, a scroll_view only scrolls when its parts are wired up.
@@ -335,15 +381,26 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
         let cx = box.w * fx - size.w * tx + length(offset[0], box.w, 0, 0);
         let cy = box.h * fy - size.h * ty + length(offset[1], box.h, 0, 0);
         if (p["type"] === "grid") {
-          const columns = Number(p["grid_dimensions"]?.[0] ?? 1);
-          cx = (i % columns) * size.w;
-          cy = Math.floor(i / columns) * size.h;
+          const [column, row] = gridSlot(p, moved, i, box.w, size, control.children.length);
+          cx = column * size.w;
+          cy = row * size.h;
+        }
+        let shown = child;
+        if (slider) {
+          const upright = p["slider_direction"] === "vertical";
+          if (child.props["type"] === "slider_box") {
+            if (upright) cy = (box.h - size.h) * (1 - amount);
+            else cx = (box.w - size.w) * amount;
+          }
+          if (child.name === p["progress_control"] || child.name === p["progress_hover_control"]) {
+            shown = { ...child, props: { ...child.props, clip_ratio: 1 - amount, clip_direction: upright ? "up" : "left" } };
+          }
         }
         if (stack) {
           if (vertical) { cy = cursor; cursor += size.h; }
           else { cx = cursor; cursor += size.w; }
         }
-        return <View key={i} control={child} box={size} x={cx} y={cy} />;
+        return <View key={i} control={shown} box={size} x={cx} y={cy} />;
       })}
     </div>
     </Scrolling.Provider>

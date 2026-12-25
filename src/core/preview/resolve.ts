@@ -210,10 +210,13 @@ export function resolve(lib: Library, id: string, warnings: Set<string>): Contro
     if (def["type"] === "grid") {
       const dims = evaluate(def["grid_dimensions"], vars);
       const template = evaluate(def["grid_item_template"], vars);
-      if (Array.isArray(dims) && typeof template === "string") {
-        const count = Math.min(200, Number(dims[0]) * Number(dims[1]));
+      if (typeof template === "string") {
+        const fixed = Array.isArray(dims) && dims.every(n => Number(n) > 0);
+        const max = Number(evaluate(def["maximum_grid_items"], vars)) || 6;
+        const count = Math.min(200, fixed ? Number(dims[0]) * Number(dims[1]) : max);
+        props["grid_dynamic"] = !fixed;
         list = Array.from({ length: count }, (_, i) => ({ [`sel${i}@${template}`]: {} }));
-      } else warnings.add("grid tanpa grid_dimensions statis tidak digambar");
+      }
     }
     const children: Control[] = [];
     for (const item of list) {
