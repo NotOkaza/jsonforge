@@ -1,3 +1,4 @@
+import { loadVanilla } from "./core/preview/vanilla";
 import "./styles/theme.css";
 import "./styles/global.css";
 import "./styles/mobile.css";
@@ -44,6 +45,8 @@ async function bootstrap(): Promise<void> {
     </React.StrictMode>
   );
 }
+
+setTimeout(() => void loadVanilla().catch(() => undefined), 2000);
 
 bootstrap().catch(err => {
   document.body.innerHTML = `<pre style="color:#f88;padding:24px;font-family:monospace;">${String(err?.stack ?? err)}</pre>`;

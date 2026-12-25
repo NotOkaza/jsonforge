@@ -48,6 +48,7 @@ export function ManagerPanel() {
   const [note, setNote] = useState("");
   const inputs = { files: useRef<HTMLInputElement>(null), zip: useRef<HTMLInputElement>(null), dir: useRef<HTMLInputElement>(null) };
   const [dialog, setDialog] = useState<Ask | null>(null);
+  const [importing, setImporting] = useState(false);
   const { files, active } = readWorkspace();
   const all = Object.keys(files).sort();
 
@@ -113,7 +114,6 @@ export function ManagerPanel() {
     setDialog({
       title: `Hapus ${name}?`, ok: () => {
         save(f => { for (const k of Object.keys(f)) if (k === target || (name.endsWith("/") && k.startsWith(target))) delete f[k]; });
-        setNote(`${name} dihapus. Bisa dibatalkan dengan ↶.`);
       }
     });
   };
@@ -126,7 +126,7 @@ export function ManagerPanel() {
         f[target] = text || "{}";
       }
     });
-    setNote(`${found.length} file diimpor${skipped ? `, ${skipped} bukan JSON dilewati` : ""}.`);
+    setNote(skipped ? `${skipped} file bukan JSON dilewati.` : "");
   };
 
   const pick = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -153,23 +153,21 @@ export function ManagerPanel() {
   return (
     <div className="jf-panel jf-jsondoc">
       <div className="jf-bar">
+        {folder && <button type="button" className="jf-btn jf-btn--ghost jf-back" aria-label="Kembali" onClick={() => setFolder(folder.replace(/[^/]+\/$/, ""))}>←</button>}
         <span className="jf-bar__grow">/{folder} · {all.filter(p => !p.endsWith("/")).length} file</span>
-        <button type="button" className="jf-btn jf-btn--primary" onClick={newFile}>+ File</button>
         <Menu items={[
+          { label: "File baru", run: newFile },
           { label: "Folder baru", run: newFolder },
-          { label: "Import file", run: () => inputs.files.current?.click() },
-          { label: "Import ZIP", run: () => inputs.zip.current?.click() },
-          { label: "Import folder", run: () => inputs.dir.current?.click() },
+          { label: "Import", run: () => setImporting(true) },
           { label: "Urungkan", run: () => step("undo") },
           { label: "Ulangi", run: () => step("redo") }
         ]} />
-        <input ref={inputs.files} type="file" accept=".json,application/json" multiple hidden onChange={pick} />
+        <input ref={inputs.files} type="file" multiple hidden onChange={pick} />
         <input ref={inputs.zip} type="file" accept=".zip,.mcpack,.mcaddon" hidden onChange={pickZip} />
         <input ref={inputs.dir} type="file" multiple hidden onChange={pick} {...{ webkitdirectory: "" }} />
       </div>
       {note && <div className="jf-panel__hint">{note}</div>}
       <div className="jf-jsondoc__list">
-        {folder && <button type="button" className="jf-jsondoc__row" onClick={() => setFolder(folder.replace(/[^/]+\/$/, ""))}>⬑ ..</button>}
         {[...folders].map(name => (
           <div key={name} className="jf-jsondoc__file">
             <button type="button" className="jf-jsondoc__row" onClick={() => setFolder(`${folder}${name}/`)}>📁 {name}</button>
@@ -187,6 +185,16 @@ export function ManagerPanel() {
           );
         })}
       </div>
+      {importing && (
+        <div className="jf-modal__backdrop" onClick={() => setImporting(false)}>
+          <div className="jf-modal__shell jf-dialog" onClick={e => e.stopPropagation()}>
+            <strong>Import</strong>
+            {([["ZIP", inputs.zip], ["Folder", inputs.dir], ["File", inputs.files]] as const).map(([label, input]) => (
+              <button type="button" key={label} className="jf-btn jf-btn--ghost" onClick={() => { input.current?.click(); setImporting(false); }}>{label}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {dialog && <Dialog ask={dialog} close={() => setDialog(null)} />}
     </div>
   );

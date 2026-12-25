@@ -1654,3 +1654,5 @@ input, select, textarea { font: inherit; color: inherit; }
 .jf-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 6px; flex: none; }
 .jf-bar > select, .jf-bar > .jf-bar__grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jf-bar > .jf-btn { flex: none; min-width: 36px; min-height: 34px; }
+.jf-menu__button { display: inline-flex; align-items: center; justify-content: center; padding: 0; min-height: 34px; }
+.jf-bar > .jf-back { font-size: 20px; min-width: 44px; }

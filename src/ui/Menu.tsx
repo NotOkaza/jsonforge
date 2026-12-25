@@ -14,7 +14,11 @@ export function Menu({ items, label = "Menu" }: { items: MenuItem[]; label?: str
           const right = Math.max(4, window.innerWidth - r.right);
           // Opens upwards when the button sits in the lower half.
           setAt(r.top > window.innerHeight / 2 ? { right, bottom: window.innerHeight - r.top + 4 } : { right, top: r.bottom + 4 });
-        }}>⋮</button>
+        }}>
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+          <circle cx="9" cy="3.5" r="1.7" /><circle cx="9" cy="9" r="1.7" /><circle cx="9" cy="14.5" r="1.7" />
+        </svg>
+      </button>
       {at && (
         <div className="jf-menu__backdrop" onClick={e => { e.stopPropagation(); setAt(null); }} onPointerDown={e => e.stopPropagation()}>
           <div className="jf-menu" role="menu" style={at}>

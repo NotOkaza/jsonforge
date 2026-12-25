@@ -3,13 +3,13 @@ import { useMobileTab } from "../../state/mobileTab";
 import { DockId } from "./DockLayout";
 
 const TABS: Array<{ id: DockId; label: string }> = [
-  { id: "manager", label: "Manager" },
   { id: "canvas", label: "Canvas" },
   { id: "toolbox", label: "Tambah" },
   { id: "hierarchy", label: "Pohon" },
   { id: "properties", label: "Properti" },
   { id: "textures", label: "Tekstur" },
   { id: "bindings", label: "Binding" },
+  { id: "manager", label: "Manager" },
   { id: "json", label: "JSON" },
   { id: "preview", label: "Preview" }
 ];

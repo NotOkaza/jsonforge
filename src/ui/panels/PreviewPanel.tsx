@@ -325,7 +325,6 @@ export function PreviewPanel({ editable = false, extra = [] }: { editable?: bool
   const draft = useJsonDraft(s => s.text);
   const stamp = useJsonDraft(s => s.stamp);
   const [vanilla, setVanilla] = useState<{ lib: Library; globals: Json } | null>(null);
-  const [wanted, setWanted] = useState(false);
   const [error, setError] = useState("");
   const [picked, setPicked] = useState("");
   const [scale, setScale] = useState(1);
@@ -339,9 +338,13 @@ export function PreviewPanel({ editable = false, extra = [] }: { editable?: bool
       .then(() => setFontsReady(true), () => undefined);
   }, []);
 
+  // The official files load by themselves; try again when the connection returns.
   useEffect(() => {
-    if (wanted && !vanilla) loadVanilla().then(setVanilla, e => { setError(e.message); setWanted(false); });
-  }, [wanted, vanilla]);
+    const load = () => loadVanilla().then(v => { setVanilla(v); setError(""); }, e => setError(e.message));
+    void load();
+    window.addEventListener("online", load);
+    return () => window.removeEventListener("online", load);
+  }, []);
 
   const result = useMemo(() => {
     const warnings = new Set<string>();
@@ -427,7 +430,6 @@ export function PreviewPanel({ editable = false, extra = [] }: { editable?: bool
           </>
         )}
         <Menu items={[
-          { label: vanilla ? "Vanilla aktif" : wanted ? "Memuat vanilla..." : "Muat vanilla", disabled: wanted, run: () => { setError(""); setWanted(true); } },
           { label: `Perbesar (${scale}x)`, disabled: scale >= 3, run: () => setScale(v => v + 0.5) },
           { label: `Perkecil (${scale}x)`, disabled: scale <= 0.5, run: () => setScale(v => v - 0.5) },
           { label: "Ulang animasi", disabled: !moving, run: () => setRun(n => n + 1) },
