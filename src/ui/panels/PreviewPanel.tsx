@@ -124,7 +124,7 @@ function applyTint(canvas: HTMLCanvasElement, tint: string) {
   ctx.globalCompositeOperation = "source-over";
 }
 
-function Texture({ path, box, slice, uv, uvSize, tint, tiled, clip, gray }: { path: string; box: Box; slice: any; uv?: number[]; uvSize?: number[]; tint?: string; tiled?: boolean; clip?: string; gray?: boolean }) {
+function Texture({ path, box, slice, uv, uvSize, tint, tiled, clip, gray, keepRatio }: { keepRatio?: boolean; path: string; box: Box; slice: any; uv?: number[]; uvSize?: number[]; tint?: string; tiled?: boolean; clip?: string; gray?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const repaint = useRepaint();
   useEffect(() => {
@@ -148,6 +148,8 @@ function Texture({ path, box, slice, uv, uvSize, tint, tiled, clip, gray }: { pa
       canvas.width = sliced ? w : img.naturalWidth;
       canvas.height = sliced ? h : img.naturalHeight;
       ctx.imageSmoothingEnabled = false;
+      // Like the game: a plain image keeps its aspect unless keep_ratio is false; nine sliced ones stretch.
+      canvas.style.objectFit = keepRatio && !sliced && !tiled ? "contain" : "fill";
       const done = () => { if (tint && tint !== "rgb(255,255,255)") applyTint(canvas, tint); };
       if (!sliced && tiled) {
         canvas.width = w;
@@ -181,7 +183,7 @@ function Texture({ path, box, slice, uv, uvSize, tint, tiled, clip, gray }: { pa
     return () => {
       dead = true;
     };
-  }, [path, box.w, box.h, String(slice), String(uv), String(uvSize), tint, tiled, repaint]);
+  }, [path, box.w, box.h, String(slice), String(uv), String(uvSize), tint, tiled, keepRatio, repaint]);
   return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", imageRendering: "pixelated", clipPath: clip, filter: gray ? "grayscale(1)" : undefined }} />;
 }
 
@@ -282,7 +284,7 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
     <Scrolling.Provider value={inScroll || scrollView}>
     <div style={{ ...style, ...(drag ? { transform: `translate(${drag[0]}px, ${drag[1]}px)` } : {}), ...(isSelected ? { outline: "1px solid #5a8cff" } : {}) }} title={control.name} {...(move ?? events)}>
       {p["type"] === "image" && typeof p["texture"] === "string" && !p["texture"].startsWith("#") && <Texture path={p["texture"]} box={box} slice={p["nineslice_size"]} uv={p["uv"]} uvSize={p["uv_size"]}
-        tint={Array.isArray(p["color"]) ? color : undefined} tiled={Boolean(p["tiled"])} clip={clipPath(p)} gray={Boolean(p["grayscale"])} />}
+        tint={Array.isArray(p["color"]) ? color : undefined} tiled={Boolean(p["tiled"])} keepRatio={p["keep_ratio"] !== false} clip={clipPath(p)} gray={Boolean(p["grayscale"])} />}
       {p["type"] === "label" && (
         <div className="mc-font" style={{
           color, fontSize: 10 * textScale(p), lineHeight: `${10 * textScale(p)}px`, whiteSpace: "pre-wrap",
