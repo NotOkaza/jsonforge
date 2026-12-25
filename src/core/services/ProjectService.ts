@@ -41,7 +41,6 @@ export class ProjectService extends Service {
       offset: [0, 0],
       anchor_from: "center",
       anchor_to: "center",
-      __files: {},
       __active: `ui/${space}.json`,
       __raw: JSON.stringify({ namespace: space }, null, 2)
     });
