@@ -1,7 +1,7 @@
 import { Service, ServicePriority } from "../base/Service";
 import { EventBus } from "../event/EventBus";
 import { ElementNode } from "../element/ElementNode";
-import { ProjectTemplates, TemplateId } from "./templates/ProjectTemplates";
+import { dropDraft, useJsonDraft } from "../../state/jsonDraft";
 import { nanoid } from "nanoid";
 
 export interface ProjectMeta {
@@ -34,12 +34,23 @@ export class ProjectService extends Service {
     return ServicePriority.PROJECT;
   }
 
-  public createNew(name: string, namespace: string, template: TemplateId = "server_form"): void {
-    const { root } = ProjectTemplates.build(template);
+  public createNew(name: string, namespace: string): void {
+    const space = namespace.trim().replace(/\W+/g, "_") || "screen";
+    const root = new ElementNode("panel", "root", {
+      size: [384, 216],
+      offset: [0, 0],
+      anchor_from: "center",
+      anchor_to: "center",
+      __files: {},
+      __active: `ui/${space}.json`,
+      __raw: JSON.stringify({ namespace: space }, null, 2)
+    });
+    dropDraft();
+    useJsonDraft.setState(s => ({ text: "", stamp: s.stamp + 1 }));
     const meta: ProjectMeta = {
       id: nanoid(12),
       name,
-      namespace,
+      namespace: space,
       rootId: root.id,
       createdAt: Date.now(),
       updatedAt: Date.now()

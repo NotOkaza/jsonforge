@@ -1,5 +1,5 @@
 import "../../monacoSetup";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import Editor, { OnMount } from "@monaco-editor/react";
 import { Container } from "../../core/di/Container";
 import { ProjectService } from "../../core/services/ProjectService";
@@ -7,7 +7,9 @@ import { JsonUiExporter } from "../../core/io/JsonUiExporter";
 import { useProjectStore } from "../../state/projectStore";
 import { attachEditorKit } from "../editorKit/kit";
 import "../editorKit/kit.css";
-import { useJsonDraft } from "../../state/jsonDraft";
+import { dropDraft, flushDraft, queueDraft, useJsonDraft } from "../../state/jsonDraft";
+import { PageActive, useLive } from "../../hooks/useLive";
+import { SearchReplace } from "./SearchReplace";
 import { Menu } from "../Menu";
 import { applyEdited, getRaw } from "../../core/io/rawJson";
 import { readWorkspace } from "../../core/json/workspace";
@@ -15,7 +17,10 @@ import { readWorkspace } from "../../core/json/workspace";
 const SCHEMA_URL = "https://kalmemarq.github.io/Bugrock-JSON-UI-Schemas/ui.schema.json";
 
 export function JsonPreviewPanel() {
-  const version = useProjectStore(s => s.version);
+  const version = useLive(useProjectStore(s => s.version));
+  const visible = useContext(PageActive);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => { if (!visible) flushDraft(); }, [visible]);
   const [doc, setDoc] = useState({ path: "", text: "{}" });
   const text = doc.text;
 
@@ -67,6 +72,7 @@ export function JsonPreviewPanel() {
       setText(value);
       setError("");
       setEdited(false);
+      dropDraft();
       useJsonDraft.setState({ text: "" });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -80,7 +86,9 @@ export function JsonPreviewPanel() {
         {full && <button type="button" className="jf-btn jf-btn--ghost" aria-label="Tutup layar penuh" onClick={() => setFull(false)}>✕</button>}
         <span className="jf-json-preview__name jf-bar__grow">{active}</span>
         <button type="button" className="jf-btn jf-btn--primary" disabled={!edited} onClick={apply}>Terapkan</button>
+        <button type="button" className="jf-btn jf-btn--ghost" onClick={() => setSearching(true)}>Cari</button>
         <Menu items={[
+          { label: "Cari & Ganti", run: () => setSearching(true) },
           { label: full ? "Keluar layar penuh" : "Layar penuh", run: () => setFull(!full) },
           { label: `Wrap: ${wrap ? "on" : "off"}`, run: () => setWrap(!wrap) },
           { label: "Huruf lebih kecil", run: () => setFontSize(n => Math.max(10, n - 1)) },
@@ -99,7 +107,7 @@ export function JsonPreviewPanel() {
           onChange={(value, event) => {
             if (event.isFlush) return;
             setEdited(true);
-            useJsonDraft.setState({ text: value ?? "" });
+            queueDraft(value ?? "");
           }}
           beforeMount={monaco => {
             // Typed loosely: the location of the json namespace differs between Monaco versions.
@@ -154,6 +162,7 @@ export function JsonPreviewPanel() {
         <button type="button" id="btn-ckb">⌨ Keyboard</button>
       </div>
       <div id="ckb"></div>
+      {searching && visible && <SearchReplace editor={editorRef.current} onClose={() => setSearching(false)} />}
     </div>
   );
 }

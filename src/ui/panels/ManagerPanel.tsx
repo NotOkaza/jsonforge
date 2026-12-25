@@ -8,9 +8,6 @@ import { useJsonSelection } from "../../state/jsonSelection";
 
 const clean = (path: string) => path.trim().replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\//, "");
 
-const template = (path: string) =>
-  JSON.stringify({ namespace: path.split("/").pop()!.replace(/\.json$/i, "").replace(/\W+/g, "_") || "screen", root: { type: "panel", size: ["100%", "100%"], controls: [] } }, null, 2);
-
 /** `ok` returns a message to keep the dialog open. Without `value` it is a yes/no question. */
 interface Ask { title: string; value?: string; ok(value: string): string | void }
 
@@ -77,7 +74,7 @@ export function ManagerPanel() {
       const name = value.endsWith(".json") ? value : `${value}.json`;
       const path = folder + name;
       if (path in files) return `${name} sudah ada.`;
-      save(f => { f[path] = template(path); }, path);
+      save(f => { f[path] = "{\n}"; }, path);
       useMobileTab.setState({ active: "json" });
     }
   });

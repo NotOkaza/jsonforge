@@ -17,6 +17,7 @@ import { entryOf } from "../../core/io/rawJson";
 import { findTexture } from "../canvas/textureDrop";
 import { createContext, useContext } from "react";
 import { sample } from "../../core/preview/animate";
+import { PageActive, useLive } from "../../hooks/useLive";
 import { useRepaint } from "../../hooks/useRepaint";
 import { ninesliceResize } from "../canvas/nineslice";
 
@@ -335,9 +336,10 @@ function View({ control, box, x, y }: { control: Control; box: Box; x: number; y
 }
 
 export function PreviewPanel({ editable = false, extra = [] }: { editable?: boolean; extra?: MenuItem[] }) {
-  const version = useProjectStore(s => s.version);
-  const draft = useJsonDraft(s => s.text);
-  const stamp = useJsonDraft(s => s.stamp);
+  const version = useLive(useProjectStore(s => s.version));
+  const draft = useLive(useJsonDraft(s => s.text));
+  const stamp = useLive(useJsonDraft(s => s.stamp));
+  const visible = useContext(PageActive);
   const [vanilla, setVanilla] = useState<{ lib: Library; globals: Json } | null>(null);
   const [error, setError] = useState("");
   const [picked, setPicked] = useState("");
@@ -405,7 +407,7 @@ export function PreviewPanel({ editable = false, extra = [] }: { editable?: bool
   }, [run, result?.id, draft, version]);
 
   useEffect(() => {
-    if (!playing || !moving) return;
+    if (!visible || !playing || !moving) return;
     let frame = 0;
     const start = performance.now() - elapsed.current * 1000;
     let last = 0;
@@ -420,12 +422,18 @@ export function PreviewPanel({ editable = false, extra = [] }: { editable?: bool
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, moving, run, result?.id, draft, version]);
+  }, [visible, playing, moving, run, result?.id, draft, version]);
 
   // Same screen as the canvas, so the ratio picker applies here too.
   const project = Container.resolve<ProjectService>(ProjectService.NAME);
   const [sw, sh] = (project.hasProject() && (project.getRoot().properties["size"] as [number, number])) || [384, 216];
   const screen = { w: sw, h: sh };
+  const stage = useMemo(() => {
+    if (!result?.tree) return null;
+    const size = measure(result.tree, screen);
+    return <View control={result.tree} box={size} x={(screen.w - size.w) / 2} y={(screen.h - size.h) / 2} />;
+  }, [result, sw, sh]);
+  const editing = useMemo(() => (editable ? { scale } : null), [editable, scale]);
   return (
     <div className={"jf-panel jf-preview" + (editable ? " jf-preview--edit" : "")}>
       <div className="jf-bar">
@@ -455,12 +463,9 @@ export function PreviewPanel({ editable = false, extra = [] }: { editable?: bool
       <div className="jf-preview__stage">
         <div style={{ position: "relative", isolation: "isolate", width: screen.w * scale, height: screen.h * scale }}>
           <div style={{ position: "relative", width: screen.w, height: screen.h, transform: `scale(${scale})`, transformOrigin: "0 0", background: "#3a3d42" }}>
-            <Editing.Provider value={editable ? { scale } : null}>
+            <Editing.Provider value={editing}>
             <Clock.Provider value={time}>
-            {result?.tree && (() => {
-              const size = measure(result.tree, screen);
-              return <View control={result.tree} box={size} x={(screen.w - size.w) / 2} y={(screen.h - size.h) / 2} />;
-            })()}
+            {stage}
             </Clock.Provider>
             </Editing.Provider>
           </div>

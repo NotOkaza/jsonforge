@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { useMobileTab } from "../../state/mobileTab";
 import { DockId } from "./DockLayout";
+import { PageActive } from "../../hooks/useLive";
 
 const TABS: Array<{ id: DockId; label: string }> = [
   { id: "canvas", label: "Canvas" },
@@ -29,7 +30,9 @@ export function MobileLayout({ panels }: Props) {
         {TABS.map(tab => (
           // Panels stay mounted so zoom, scroll and tree state survive a tab switch.
           <div key={tab.id} className={"jf-mobile__page" + (tab.id === active ? " jf-mobile__page--active" : "")}>
-            {visited.has(tab.id) && panels[tab.id].content}
+            <PageActive.Provider value={tab.id === active}>
+              {visited.has(tab.id) && panels[tab.id].content}
+            </PageActive.Provider>
           </div>
         ))}
       </div>

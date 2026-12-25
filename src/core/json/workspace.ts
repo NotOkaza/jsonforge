@@ -5,7 +5,7 @@ import { JsonUiExporter } from "../io/JsonUiExporter";
 import { stripComments } from "../io/applyJson";
 import { getRaw, RAW_KEY } from "../io/rawJson";
 import { useProjectStore } from "../../state/projectStore";
-import { useJsonDraft } from "../../state/jsonDraft";
+import { draftText, dropDraft, useJsonDraft } from "../../state/jsonDraft";
 import type { Json } from "./doc";
 
 /**
@@ -33,7 +33,7 @@ export function readWorkspace(): Workspace {
 
 /** The text every panel should show: unapplied typing first. */
 export function currentText(): string {
-  const draft = useJsonDraft.getState().text;
+  const draft = draftText();
   if (draft) return draft;
   if (!project().hasProject()) return "{}";
   const root = project().getRoot();
@@ -50,6 +50,7 @@ function commit(change: (props: Record<string, any>) => void): void {
     project().markDirty();
   };
   Container.resolve<HistoryService>(HistoryService.NAME).execute({ label: "Edit file", apply: () => set(after as typeof before), revert: () => set(before) });
+  dropDraft();
   useJsonDraft.setState(s => ({ text: "", stamp: s.stamp + 1 }));
   useProjectStore.getState().refreshFromServices();
 }
@@ -85,6 +86,7 @@ export function saveWorkspace(change: (files: Record<string, string>) => void, o
 /** Undo or redo from a panel, refreshing everything that shows the text. */
 export function step(direction: "undo" | "redo"): void {
   Container.resolve<HistoryService>(HistoryService.NAME)[direction]();
+  dropDraft();
   useJsonDraft.setState(s => ({ text: "", stamp: s.stamp + 1 }));
   useProjectStore.getState().refreshFromServices();
 }
